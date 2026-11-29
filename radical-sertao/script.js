@@ -108,7 +108,9 @@ $("#pledgeForm").addEventListener("submit", (e) => {
     `Olá, Paulo e Ana! Meu nome é ${name.value.trim()}${city ? ` (${city})` : ""}.\n` +
     `Quero ser mantenedor do Projeto Radical Sertão` + (v > 0 ? ` com ${brl(v)} por mês.` : ".") +
     `\nComo seguimos?`;
-  window.open(wa(msg), "_blank", "noopener");
+  const a = document.createElement("a");
+  a.href = wa(msg); a.target = "_blank"; a.rel = "noopener";
+  document.body.appendChild(a); a.click(); a.remove();
 });
 
 /* ---------- nav / barra mobile ---------- */
