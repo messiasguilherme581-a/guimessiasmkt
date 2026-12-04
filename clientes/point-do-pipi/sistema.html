@@ -221,11 +221,12 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 .cupomBar p{margin:0;text-align:center;font-size:12.5px;color:var(--papel-2);background:rgba(18,17,16,.85);padding:8px 10px;border-radius:10px}
 #cupom{display:none}
 @media print{
-  @page{size:58mm auto;margin:0}
   body{background:#fff;color:#000}
   body>*:not(#cupom){display:none!important}
   #cupom{display:block;font-family:var(--mono);font-size:11px;line-height:1.25;width:58mm;padding:2mm;white-space:pre-wrap;color:#000}
   #cupom.w80{width:80mm;font-size:12px}
+  #cupom.a4{width:130mm;font-size:14pt;line-height:1.35;padding:0}
+  #cupom.a4 .big{font-size:21pt}
   #cupom .bold{font-weight:700} #cupom .big{font-size:15px;font-weight:700} #cupom .center{text-align:center}
 }
 </style>
@@ -248,7 +249,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     </label>
     <p class="muted" style="margin:0;font-size:12.5px" id="metodoHint"></p>
     <div class="row">
-      <label class="f sp">Papel<select class="i" id="papel"><option value="58">58 mm</option><option value="80">80 mm</option></select></label>
+      <label class="f sp">Papel<select class="i" id="papel"><option value="58">58 mm</option><option value="80">80 mm</option><option value="a4">Folha A4 (impressora comum)</option></select></label>
       <label class="f sp">Vias<select class="i" id="vias"><option value="1">1 via</option><option value="2">2 vias</option></select></label>
     </div>
     <div class="st" id="impStatus"></div>
@@ -266,6 +267,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   <div class="cupomBar"><p id="cupomMsg"></p><button class="b go" type="button" id="btnCupomOk">OK</button></div>
 </dialog>
 
+<style id="pageStyle">@page{size:58mm auto;margin:0}</style>
 <div id="cupom"></div>
 <div id="tip" hidden></div>
 <div class="toast" id="toast" hidden></div>
@@ -458,7 +460,7 @@ const pref=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem("painel-"
 const BLE_SERVICES=["000018f0-0000-1000-8000-00805f9b34fb","e7810a71-73ae-499d-8c15-faa9aef0c3f2","49535343-fe7d-4ae5-8fa9-9fafd205e455","0000ff00-0000-1000-8000-00805f9b34fb","0000fee7-0000-1000-8000-00805f9b34fb","0000ae30-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb"];
 const Imp = {
   metodo:pref("metodo")||"tela", papel:pref("papel")||"58", vias:Number(pref("vias")||1), ble:null, serial:null,
-  get cols(){ return this.papel==="80"?48:32; },
+  get cols(){ return this.papel==="58"?32:this.papel==="a4"?40:48; },
   conectado(){ return this.metodo==="ble"?!!(this.ble&&this.ble.device.gatt.connected):this.metodo==="serial"?!!this.serial:true; },
   async conectar(){
     if(this.metodo==="ble"){
@@ -484,7 +486,7 @@ const Imp = {
   },
   async imprimir(conjuntos,msg){ // conjuntos = array de arrays de linhas (cada um é uma via)
     if(this.metodo==="tela"){ mostrarCupom(conjuntos,msg); return; }
-    if(this.metodo==="navegador"){ const el=$("#cupom"); el.className=this.papel==="80"?"w80":""; el.innerHTML=conjuntos.map(htmlCupom).join('<div style="page-break-after:always"></div>'); window.print(); return; }
+    if(this.metodo==="navegador"){ const el=$("#cupom"); el.className=this.papel==="80"?"w80":this.papel==="a4"?"a4":""; document.getElementById("pageStyle").textContent = this.papel==="a4" ? "@page{size:A4;margin:12mm}" : `@page{size:${this.papel}mm auto;margin:0}`; el.innerHTML=conjuntos.map(htmlCupom).join('<div style="page-break-after:always"></div>'); window.print(); return; }
     await this.enviar(conjuntos.flatMap(l=>escpos(l,this.cols)));
   }
 };
@@ -505,7 +507,7 @@ const HINTS={tela:"Para demonstrar: o cupom aparece na tela igual ao papel. Na l
   ble:"Abra no Google Chrome do Android, ligue o Bluetooth e toque em Conectar.",
   rawbt:"Instale o app gratuito RawBT na Play Store e pareie a impressora nele uma vez.",
   serial:"Pareie a impressora no Bluetooth do computador, abra no Chrome e toque em Conectar.",
-  navegador:"Usa o driver da impressora instalado no computador."};
+  navegador:"Impressora comum (como a Brother L2350) ou térmica com driver no computador. Escolha Folha A4 em Papel. Para imprimir sem abrir a janela, deixe a impressora como padrão e abra o Chrome por um atalho com --kiosk-printing."};
 function impStatus(){
   const ok=Imp.conectado();
   $("#impStatus").textContent = Imp.metodo==="tela"?"Demonstração: o cupom aparece na tela.":Imp.metodo==="ble"?(ok?`Conectada: ${Imp.ble.device.name||"impressora"}`:"Nenhuma impressora conectada."):Imp.metodo==="serial"?(ok?"Conectada pelo computador.":"Nenhuma porta conectada."):Imp.metodo==="rawbt"?"O app RawBT cuida da conexão.":"Usará a impressora padrão do computador.";

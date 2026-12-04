@@ -120,11 +120,12 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 /* cupom (impressão pelo navegador) */
 #cupom{display:none}
 @media print{
-  @page{size:58mm auto;margin:0}
   body{background:#fff;color:#000;padding:0}
   body>*:not(#cupom){display:none!important}
   #cupom{display:block;font-family:var(--mono);font-size:11px;line-height:1.25;width:58mm;padding:2mm;white-space:pre-wrap;color:#000}
   #cupom.w80{width:80mm;font-size:12px}
+  #cupom.a4{width:130mm;font-size:14pt;line-height:1.35;padding:0}
+  #cupom.a4 .big{font-size:21pt}
   #cupom .bold{font-weight:700}
   #cupom .big{font-size:15px;font-weight:700}
   #cupom .center{text-align:center}
@@ -179,7 +180,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
     <p class="hint" id="metodoHint"></p>
     <div class="row2">
       <label>Papel
-        <select id="papel"><option value="58">58 mm</option><option value="80">80 mm</option></select>
+        <select id="papel"><option value="58">58 mm</option><option value="80">80 mm</option><option value="a4">Folha A4 (impressora comum)</option></select>
       </label>
       <label>Vias por pedido
         <select id="vias"><option value="1">1 via</option><option value="2">2 vias (cozinha + entrega)</option></select>
@@ -203,6 +204,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
   </div>
 </dialog>
 
+<style id="pageStyle">@page{size:58mm auto;margin:0}</style>
 <div id="cupom"></div>
 <div class="toast" id="toast" hidden></div>
 
@@ -307,7 +309,7 @@ const Imp = {
   papel: pref("papel")||"58",
   vias: Number(pref("vias")||1),
   ble:null, serial:null,
-  get cols(){ return this.papel==="80"?48:32; },
+  get cols(){ return this.papel==="58"?32:this.papel==="a4"?40:48; },
   conectado(){ return this.metodo==="ble" ? !!(this.ble&&this.ble.device.gatt.connected)
                     : this.metodo==="serial" ? !!this.serial : true; },
   ultimo:null,
@@ -354,7 +356,7 @@ const Imp = {
     if(this.metodo==="tela"){ mostrarCupom(p); return; }
     const vias = this.vias===2 ? ["COZINHA", p.tipo==="entrega"?"ENTREGADOR":"BALCAO"] : [null];
     if(this.metodo==="navegador"){
-      const el=$("#cupom"); el.className=this.papel==="80"?"w80":"";
+      const el=$("#cupom"); el.className=this.papel==="80"?"w80":this.papel==="a4"?"a4":""; document.getElementById("pageStyle").textContent = this.papel==="a4" ? "@page{size:A4;margin:12mm}" : `@page{size:${this.papel}mm auto;margin:0}`;
       el.innerHTML = vias.map(vv=>htmlCupom(cupom(p,this.cols,vv))).join('<div style="page-break-after:always"></div>');
       window.print(); return;
     }
@@ -379,7 +381,7 @@ const HINTS={
   ble:"Abra este painel no <b>Google Chrome do Android</b>, ligue o Bluetooth e toque em Conectar. Funciona com a maioria das impressoras térmicas portáteis. Se a sua não aparecer ou não imprimir, use o app RawBT.",
   rawbt:"Instale o app gratuito <b>RawBT</b> na Play Store, pareie a impressora nele uma vez e pronto. Ao aceitar o pedido, o RawBT imprime. É o jeito mais compatível no Android.",
   serial:"No computador: pareie a impressora no Bluetooth do Windows, abra este painel no Chrome e toque em Conectar. Escolha a porta COM da impressora.",
-  navegador:"Usa o driver da impressora instalado no computador. No Chrome, dá para imprimir direto sem a janela abrindo o atalho com a opção --kiosk-printing."
+  navegador:"Impressora comum (como a Brother L2350) ou térmica com driver no computador. Escolha Folha A4 em Papel. Para imprimir sem abrir a janela, deixe a impressora como padrão e abra o Chrome por um atalho com --kiosk-printing."
 };
 function status(){
   const ok=Imp.conectado(), el=$("#impStatus"), pill=$("#btnImp");
