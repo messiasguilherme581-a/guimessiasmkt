@@ -372,8 +372,13 @@ const LOJA = {
   const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const waLink = txt => "https://wa.me/"+LOJA.whatsapp.replace(/\D/g,"")+"?text="+encodeURIComponent(txt);
-  /* ajustes feitos pela gestão no sistema (preço e esgotado) */
-  try{ const ov=JSON.parse(localStorage.getItem("pipi-cardapio")||"{}"); LOJA.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); }catch(e){}
+  /* configuração salva pela gestão no sistema: cardápio, categorias, opções e dados da loja */
+  try{ const c=JSON.parse(localStorage.getItem("pipi-config")||"null");
+    if(c&&c.produtos){ LOJA.produtos=c.produtos; if(c.categorias) LOJA.categorias=c.categorias;
+      if(c.grupos){ for(const k in GRUPOS) delete GRUPOS[k]; Object.assign(GRUPOS,c.grupos); }
+      if(c.loja) ["whatsapp","endereco","horarios","retiradaTempo","entrega","pagamentos"].forEach(k=>{ if(c.loja[k]!=null) LOJA[k]=c.loja[k]; }); } }catch(e){}
+  /* ajustes antigos (só preço e esgotado), usados quando ainda não há configuração completa */
+  if(!localStorage.getItem("pipi-config")) try{ const ov=JSON.parse(localStorage.getItem("pipi-cardapio")||"{}"); LOJA.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); }catch(e){}
   const byId = Object.fromEntries(LOJA.produtos.map(p=>[p.id,p]));
   const GRUPOS_TEM_EXTRA = p => (p.grupos||[]).some(g=>GRUPOS[g]&&GRUPOS[g].opcoes.some(o=>o[1]>0));
 
@@ -402,7 +407,7 @@ const LOJA = {
   $("#maps").href = "https://www.google.com/maps/search/?api=1&query="+encodeURIComponent(LOJA.endereco);
   $("#insta").href = "https://instagram.com/"+LOJA.instagram;
   $("#info").innerHTML = `<span>📍 ${esc(LOJA.endereco)}</span><span>@${esc(LOJA.instagram)}</span>`;
-  $("#rodape").innerHTML = `${esc(LOJA.nome)} · O melhor da região<br>${esc(LOJA.endereco)}<br>Pedidos pelo WhatsApp (87) 99928-3353${LOJA.demo?`<br><br><a href="sistema.html" target="_blank" rel="noopener" style="color:var(--cheddar);font-weight:700">Sistema da loja (demonstração) →</a>`:""}`;
+  $("#rodape").innerHTML = `${esc(LOJA.nome)} · O melhor da região<br>${esc(LOJA.endereco)}<br>Pedidos pelo WhatsApp ${(d=>d.length===11?`(${d.slice(0,2)}) ${d.slice(2,7)}-${d.slice(7)}`:d)(LOJA.whatsapp.replace(/\D/g,"").replace(/^55/,""))}${LOJA.demo?`<br><br><a href="sistema.html" target="_blank" rel="noopener" style="color:var(--cheddar);font-weight:700">Sistema da loja (demonstração) →</a>`:""}`;
 
   const hm = $("#heroMedia");
   if(LOJA.heroVideo){
@@ -463,7 +468,7 @@ const LOJA = {
   }
 
   /* ---------- cardápio ---------- */
-  $("#cats").innerHTML = LOJA.categorias.map((c,i)=>`<a class="chip${i?"":" on"}" href="#cat-${c.id}">${esc(c.nome)}</a>`).join("");
+  $("#cats").innerHTML = LOJA.categorias.filter(c=>LOJA.produtos.some(p=>p.cat===c.id)).map((c,i)=>`<a class="chip${i?"":" on"}" href="#cat-${c.id}">${esc(c.nome)}</a>`).join("");
   $("#menu").innerHTML = LOJA.categorias.map(c=>{
     const itens = LOJA.produtos.filter(p=>p.cat===c.id);
     if(!itens.length) return "";
