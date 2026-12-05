@@ -283,8 +283,8 @@ footer{color:var(--papel-2);font-size:12px;text-align:center;padding-block:30px 
     <p class="err" id="erro" hidden></p>
     <a class="btn send" id="enviar" target="_blank" rel="noopener">
       <svg viewBox="0 0 24 24" fill="currentColor"><path d="M12 2a10 10 0 0 0-8.6 15.1L2 22l5-1.3A10 10 0 1 0 12 2Z"/></svg>
-      Enviar pedido no WhatsApp</a>
-    <p style="margin:0;text-align:center;font-size:12.5px;color:var(--papel-2)">O WhatsApp abre com o pedido já escrito. É só tocar em enviar.</p>
+      <span id="enviarTxt">Enviar pedido no WhatsApp</span></a>
+    <p id="enviarAjuda" style="margin:0;text-align:center;font-size:12.5px;color:var(--papel-2)">O WhatsApp abre com o pedido já escrito. É só tocar em enviar.</p>
     </div>
     <div class="okbox" id="ok" hidden>
       <div class="okmark" aria-hidden="true">✓</div>
@@ -299,6 +299,8 @@ footer{color:var(--papel-2);font-size:12px;text-align:center;padding-block:30px 
 <section class="pp" id="pp" hidden role="dialog" aria-modal="true" aria-label="Produto"></section>
 <div class="toast" id="toast" hidden></div>
 
+<script src="config.js"></script>
+<script src="pipi-api.js"></script>
 <script>
 /* =====================================================================
    CONFIGURAÇÃO DA LOJA — é só editar este bloco.
@@ -367,18 +369,40 @@ const LOJA = {
 </script>
 
 <script>
-(function(){
+/* Carrega o cardápio salvo no banco (quando configurado). Se estiver sem internet, usa a última cópia. */
+const PIPI_BOOT = (function(){
+  if(!(window.PIPI && PIPI.enabled)) return Promise.resolve();
+  const chaveCache = "pipi-cache-"+PIPI.cfg.slug;
+  function aplicar(c){
+    if(!c || !Array.isArray(c.produtos)) return;
+    LOJA.demo = false;
+    LOJA.produtos = c.produtos;
+    if(c.categorias) LOJA.categorias = c.categorias;
+    if(c.grupos){ for(const k in GRUPOS) delete GRUPOS[k]; Object.assign(GRUPOS,c.grupos); }
+    if(c.loja) ["whatsapp","endereco","horarios","retiradaTempo","entrega","pagamentos"].forEach(k=>{ if(c.loja[k]!=null) LOJA[k]=c.loja[k]; });
+  }
+  return PIPI.rpc("app_cardapio",{p_slug:PIPI.cfg.slug}).then(r=>{
+    if(r && r.config){ aplicar(r.config); try{ localStorage.setItem(chaveCache,JSON.stringify(r.config)); }catch(e){} }
+    else { LOJA.demo = false; }
+  }).catch(()=>{
+    LOJA.demo = false;
+    try{ aplicar(JSON.parse(localStorage.getItem(chaveCache)||"null")); }catch(e){}
+  });
+})();
+
+function iniciarApp(){
   const $ = s => document.querySelector(s);
   const brl = v => v.toLocaleString("pt-BR",{style:"currency",currency:"BRL"});
   const esc = s => String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
   const waLink = txt => "https://wa.me/"+LOJA.whatsapp.replace(/\D/g,"")+"?text="+encodeURIComponent(txt);
   /* configuração salva pela gestão no sistema: cardápio, categorias, opções e dados da loja */
-  try{ const c=JSON.parse(localStorage.getItem("pipi-config")||"null");
+  const SRV = !!(window.PIPI && PIPI.enabled);
+  if(!SRV) try{ const c=JSON.parse(localStorage.getItem("pipi-config")||"null");
     if(c&&c.produtos){ LOJA.produtos=c.produtos; if(c.categorias) LOJA.categorias=c.categorias;
       if(c.grupos){ for(const k in GRUPOS) delete GRUPOS[k]; Object.assign(GRUPOS,c.grupos); }
       if(c.loja) ["whatsapp","endereco","horarios","retiradaTempo","entrega","pagamentos"].forEach(k=>{ if(c.loja[k]!=null) LOJA[k]=c.loja[k]; }); } }catch(e){}
   /* ajustes antigos (só preço e esgotado), usados quando ainda não há configuração completa */
-  if(!localStorage.getItem("pipi-config")) try{ const ov=JSON.parse(localStorage.getItem("pipi-cardapio")||"{}"); LOJA.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); }catch(e){}
+  if(!SRV && !localStorage.getItem("pipi-config")) try{ const ov=JSON.parse(localStorage.getItem("pipi-cardapio")||"{}"); LOJA.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); }catch(e){}
   const byId = Object.fromEntries(LOJA.produtos.map(p=>[p.id,p]));
   const GRUPOS_TEM_EXTRA = p => (p.grupos||[]).some(g=>GRUPOS[g]&&GRUPOS[g].opcoes.some(o=>o[1]>0));
 
@@ -596,8 +620,53 @@ const LOJA = {
     $("#fone").classList.toggle("bad",fone().length<10);
     ["#rua","#numero","#bairro"].forEach(s=>$(s).classList.toggle("bad",modo()==="entrega"&&!$(s).value.trim()));
   }
+  /* ---------- envio do pedido ---------- */
+  const nPed = n => "#"+String(n).padStart(3,"0");
+  const novoSal = () => Math.random().toString(36).slice(2)+Date.now().toString(36);
+  const hashTxt = t => { let h=5381; for(let i=0;i<t.length;i++) h=((h<<5)+h+t.charCodeAt(i))|0; return (h>>>0).toString(36); };
+  let enviando=false, sal=novoSal();
+  function mensagemDe(p){
+    const L=[`*NOVO PEDIDO ${nPed(p.numero)} · ${LOJA.nome}*`,"",`*Cliente:* ${p.cliente}`,`*WhatsApp:* ${foneFmt(p.fone)}`];
+    if(p.tipo==="entrega"){ L.push(`*Tipo:* 🛵 Entrega`,`*Endereço:* ${p.endereco.rua}, ${p.endereco.numero} · ${p.endereco.bairro}`); if(p.endereco.ref) L.push(`*Referência:* ${p.endereco.ref}`); }
+    else L.push(`*Tipo:* 🛍️ Retirada na loja`);
+    L.push("","*Itens*");
+    for(const i of p.itens){ L.push(`${i.qtd}x ${i.nome} · ${brl(i.preco*i.qtd)}`); (i.opcoes||[]).forEach(o=>L.push(`   ▸ ${o}`)); if(i.obs) L.push(`   ▸ _Obs: ${i.obs}_`); }
+    if(p.obs) L.push("",`*Obs.:* ${p.obs}`);
+    L.push("",`Subtotal: ${brl(p.subtotal)}`); if(p.taxa) L.push(`Entrega: ${brl(p.taxa)}`);
+    L.push(`*Total: ${brl(p.total)}*`,"",`*Pagamento:* ${p.pagamento}`);
+    if(p.pagamento==="Dinheiro" && p.troco) L.push(`*Troco para:* R$ ${p.troco}`);
+    L.push("","_Pedido feito pelo cardápio digital_");
+    return L.join("\n");
+  }
+  async function enviarServidor(){
+    if(enviando) return; enviando=true;
+    const btn=$("#enviar"); btn.setAttribute("aria-busy","true"); $("#enviarTxt").textContent="Enviando…"; $("#erro").hidden=true;
+    const payload={ tipo:modo(), cliente:$("#cliente").value.trim(), fone:fone(),
+      endereco: modo()==="entrega" ? { rua:$("#rua").value.trim(), numero:$("#numero").value.trim(), bairro:$("#bairro").value.trim(), ref:$("#comp").value.trim() } : null,
+      itens: Object.values(cart).map(l=>({ id:l.id, qtd:l.qtd, obs:l.obs||"", opcoes:(l.opcoes||[]).map(o=>({ g:o.g, nome:o.nome, qtd:o.qtd||1 })) })),
+      obs:$("#obs").value.trim(), pagamento:$("#pag").value, troco: $("#pag").value==="Dinheiro" ? $("#troco").value.trim() : "" };
+    try{
+      const ped = await PIPI.rpc("app_criar_pedido",{ p_slug:PIPI.cfg.slug, p_pedido:payload, p_chave:sal+"-"+hashTxt(JSON.stringify(payload)) });
+      sal=novoSal();
+      const link=waLink(mensagemDe(ped));
+      $("#okWa").href=link; $("#okTit").textContent=`Pedido ${nPed(ped.numero)} enviado!`;
+      cart={}; save(); $("#checkout").style.display="none"; $("#ok").hidden=false; render();
+      try{ window.open(link,"_blank"); }catch(x){}
+    }catch(er){
+      $("#erro").hidden=false;
+      if(er.rede) $("#erro").innerHTML=`${esc(er.message)} <a href="${esc(waLink(mensagem()))}" target="_blank" rel="noopener" style="color:var(--cheddar);font-weight:800">Enviar só pelo WhatsApp</a>`;
+      else $("#erro").textContent=er.message;
+    }finally{ enviando=false; btn.removeAttribute("aria-busy"); $("#enviarTxt").textContent="Enviar pedido"; }
+  }
+  if(SRV){
+    $("#enviarTxt").textContent="Enviar pedido";
+    $("#enviarAjuda").textContent="A loja recebe o pedido na hora. Depois você pode avisar no WhatsApp.";
+    $("#okTxt").textContent="A loja já recebeu o seu pedido e vai confirmar. Se quiser, avise também no WhatsApp:";
+    $("#okWa").textContent="Avisar no WhatsApp";
+  }
   $("#enviar").addEventListener("click",e=>{
     if(problemas().length){ e.preventDefault(); mostrarErro(); return; }
+    if(SRV){ e.preventDefault(); enviarServidor(); return; }
     const n = PEDIDOS.proximoNumero();
     PEDIDOS.salvar(montarPedido(n));
     const link = waLink(mensagem(n));
@@ -727,5 +796,6 @@ const LOJA = {
       if(!calm) requestAnimationFrame(tick);
     })();
   }
-})();
+}
+Promise.resolve(PIPI_BOOT).then(iniciarApp);
 </script>

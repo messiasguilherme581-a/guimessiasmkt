@@ -220,6 +220,12 @@ input.i:focus,select.i:focus,textarea.i:focus{border-color:var(--laranja);outlin
 .hor input.i{padding:9px 6px;font-size:14px}
 @media (max-width:420px){.hor{grid-template-columns:1fr 52px;}.hor input.i{grid-column:auto}}
 textarea.i{resize:vertical}
+.impfotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:10px}
+.impfoto{display:flex;flex-direction:column;gap:6px;background:var(--chapa);border:1.5px solid var(--chapa-3);border-radius:12px;padding:8px;min-width:0}
+.impfoto.sem{border-color:var(--alerta)}
+.impfoto img{width:100%;aspect-ratio:1;object-fit:cover;border-radius:8px;display:block;max-width:100%}
+.impfoto small{color:var(--papel-2);font-size:11.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.impfoto select{padding:8px 6px;font-size:13px}
 .link{font-family:var(--mono);font-size:12px;background:var(--chapa);border:1px dashed var(--chapa-3);border-radius:8px;padding:6px 8px;overflow-wrap:anywhere;user-select:all}
 
 /* ---------- diálogos, toast, cupom ---------- */
@@ -293,6 +299,8 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
 <div id="tip" hidden></div>
 <div class="toast" id="toast" hidden></div>
 
+<script src="config.js"></script>
+<script src="pipi-api.js"></script>
 <script>
 /* =====================================================================
    DADOS DA LOJA (mesmo cardápio do link da bio)
@@ -387,27 +395,119 @@ const toast = t => { const el=$("#toast"); el.textContent=t; el.hidden=false; cl
 const pick = a => a[Math.floor(Math.random()*a.length)];
 const TIPO_NOME = {entrega:"Entrega",retirada:"Retirada",mesa:"Mesa",balcao:"Balcão"};
 
-/* ======================= ARMAZENAMENTO (protótipo: localStorage) =======================
-   Na versão final cada função abaixo vira uma consulta ao banco (Supabase) em tempo real,
-   e aí cada funcionário usa o próprio celular. */
+/* ======================= ARMAZENAMENTO =======================
+   Com banco (config.js): tudo vem do Supabase; o app guarda uma cópia em memória e atualiza a cada 3 s.
+   Sem banco: demonstração, guardada só neste aparelho (localStorage). */
+const SRV = !!(window.PIPI && PIPI.enabled);
 const S = { get(k,d){ try{ const v=localStorage.getItem(k); return v==null?d:JSON.parse(v); }catch(e){ return d; } },
             set(k,v){ try{ localStorage.setItem(k,JSON.stringify(v)); return true; }catch(e){ return false; } } };
-const DB = {
+const DBL = {
   pedidos: () => S.get("pipi-pedidos",[]),
   setPedidos: a => S.set("pipi-pedidos",a.slice(-3000)),
-  add(p){ const a=DB.pedidos(); a.push(p); DB.setPedidos(a); return p; },
-  upd(n,patch){ const a=DB.pedidos(); const p=a.find(x=>x.numero===n); if(p) Object.assign(p,patch); DB.setPedidos(a); return p; },
+  add(p){ const a=DBL.pedidos(); a.push(p); DBL.setPedidos(a); return p; },
+  upd(n,patch){ const a=DBL.pedidos(); const p=a.find(x=>x.numero===n); if(p) Object.assign(p,patch); DBL.setPedidos(a); return p; },
   seq(){ const n=Number(S.get("pipi-seq",0))+1; S.set("pipi-seq",n); return n; },
   equipe: () => S.get("pipi-equipe",[]), setEquipe: a => S.set("pipi-equipe",a),
   mesas: () => S.get("pipi-mesas",[]), setMesas: a => S.set("pipi-mesas",a),
+  async criar(p){ p.numero=DBL.seq(); p.criadoEm=new Date().toISOString(); return DBL.add(p); },
+  async mesaFechar(mn,pag){ const a=DBL.pedidos(); a.forEach(p=>{ if(p.tipo==="mesa"&&p.mesa===mn&&p.contaAberta){ p.contaAberta=false; p.pago=true; p.pagamento=pag; if(p.status==="aceito"||p.status==="pronto") p.status="concluido"; } });
+    DBL.setPedidos(a); mesaUpd(mn,{status:"livre",abertaEm:null,garcom:null,pessoas:0}); },
+  async equipeSalvar(r){ const a=DBL.equipe(), i=a.findIndex(x=>x.id===r.id); if(i>=0) a[i]={...a[i],...r}; else a.push(r); DBL.setEquipe(a); return r; },
+  async equipeExcluir(id){ DBL.setEquipe(DBL.equipe().filter(x=>x.id!==id)); },
+  async mesasAjustar(t){ const ms=DBL.mesas(); for(let n=ms.length+1;n<=t;n++) ms.push({n,status:"livre",abertaEm:null,garcom:null,pessoas:0}); DBL.setMesas(ms.filter(m=>m.n<=t||m.status!=="livre")); }
 };
+
+/* ---- modo banco: cópia em memória + chamadas ao Supabase ---- */
+const CACHE = { pedidos:[], mesas:[], equipe:[], config:null, versao:0, cursor:null, pend:new Map(), pendM:new Map(), pronto:false, offline:false };
+const sessSrv = { chave: SRV ? "pipi-sessao-"+PIPI.cfg.slug : "",
+  get(){ try{ return JSON.parse(localStorage.getItem(this.chave)||"null"); }catch(e){ return null; } },
+  set(v){ try{ v ? localStorage.setItem(this.chave,JSON.stringify(v)) : localStorage.removeItem(this.chave); }catch(e){} } };
+const tok = () => { const x=sessSrv.get(); return x && x.token; };
+const incr = (m,k) => m.set(k,(m.get(k)||0)+1);
+const decr = (m,k) => { const v=(m.get(k)||1)-1; v>0 ? m.set(k,v) : m.delete(k); };
+function trocarPedido(p){ const i=CACHE.pedidos.findIndex(x=>x.numero===p.numero); if(i>=0) CACHE.pedidos[i]=p; else { CACHE.pedidos.push(p); CACHE.pedidos.sort((a,b)=>a.numero-b.numero); } }
+function trocarMesa(m){ const i=CACHE.mesas.findIndex(x=>x.n===m.n); if(i>=0) CACHE.mesas[i]=m; else { CACHE.mesas.push(m); CACHE.mesas.sort((a,b)=>a.n-b.n); } }
+function erroRpc(e){
+  if(e && e.status===401){ sessSrv.set(null); CACHE.pronto=false; user=null; telaEntrada("Sua sessão acabou. Entre de novo com o PIN."); return; }
+  toast((e && e.message) || "Não foi possível concluir. Tente de novo.");
+}
+let nSalvar=0, filaSalvar=Promise.resolve();
+const DBS = {
+  pedidos: () => CACHE.pedidos, equipe: () => CACHE.equipe, mesas: () => CACHE.mesas,
+  upd(n,patch){
+    const p=CACHE.pedidos.find(x=>x.numero===n); if(!p) return null; Object.assign(p,patch);
+    const corpo={}; ["status","funcionario","pagamento","pago","contaAberta"].forEach(k=>{ if(patch[k]!==undefined) corpo[k]=patch[k]; });
+    incr(CACHE.pend,n);
+    PIPI.rpc("app_pedido_atualizar",{p_token:tok(),p_numero:n,p_patch:corpo}).then(r=>trocarPedido(r)).catch(e=>{ erroRpc(e); sincronizar(true); }).finally(()=>decr(CACHE.pend,n));
+    return p;
+  },
+  async criar(p){
+    const r=await PIPI.rpc("app_pedido_criar_staff",{p_token:tok(),p_pedido:{tipo:p.tipo,mesa:p.mesa||null,cliente:p.cliente||"",obs:p.obs||"",pagamento:p.pagamento||"",itens:p.itens.map(i=>({id:i.id,qtd:i.qtd}))}});
+    trocarPedido(r); return r;
+  },
+  async mesaFechar(mn,pag){ const r=await PIPI.rpc("app_mesa_fechar",{p_token:tok(),p_n:mn,p_pagamento:pag}); trocarMesa(r.mesa); (r.pedidos||[]).forEach(trocarPedido); },
+  async equipeSalvar(r){
+    const x=await PIPI.rpc("app_equipe_salvar",{p_token:tok(),p_id:r.id,p_nome:r.nome,p_funcao:r.funcao,p_pin:r.pin,p_ativo:r.ativo!==false});
+    const i=CACHE.equipe.findIndex(e=>e.id===x.id); if(i>=0) CACHE.equipe[i]=x; else CACHE.equipe.push(x); return x;
+  },
+  async equipeExcluir(id){ await PIPI.rpc("app_equipe_excluir",{p_token:tok(),p_id:id}); CACHE.equipe=CACHE.equipe.filter(e=>e.id!==id); },
+  async mesasAjustar(t){
+    await PIPI.rpc("app_mesas_ajustar",{p_token:tok(),p_total:t});
+    for(let n=CACHE.mesas.length+1;n<=t;n++) CACHE.mesas.push({n,status:"livre",abertaEm:null,garcom:null,pessoas:0});
+    CACHE.mesas=CACHE.mesas.filter(m=>m.n<=t||m.status!=="livre");
+  }
+};
+const DB = SRV ? DBS : DBL;
+
+let sincEmCurso=false;
+async function sincronizar(completo){
+  const ses=sessSrv.get(); if(!SRV||!ses) return "sessao";
+  if(sincEmCurso) return "ok";
+  sincEmCurso=true;
+  try{
+    const r=await PIPI.rpc("app_sync",{p_token:ses.token,p_desde:completo?null:CACHE.cursor,p_versao:completo?0:CACHE.versao});
+    aplicarSync(r,completo);
+    if(CACHE.offline){ CACHE.offline=false; toast("Conexão restaurada."); }
+    return "ok";
+  }catch(e){
+    if(e.status===401) return "sessao";
+    if(!CACHE.offline){ CACHE.offline=true; toast("Sem conexão. Tentando reconectar…"); }
+    return "rede";
+  }finally{ sincEmCurso=false; }
+}
+function aplicarSync(r,completo){
+  CACHE.equipe=r.equipe||[];
+  const ms=new Map((r.mesas||[]).map(m=>[m.n,m]));
+  CACHE.mesas=[...ms.values()].map(m=>CACHE.pendM.has(m.n)?(CACHE.mesas.find(x=>x.n===m.n)||m):m).sort((a,b)=>a.n-b.n);
+  const mapa=new Map(completo?[]:CACHE.pedidos.map(p=>[p.numero,p]));
+  let maior=CACHE.cursor;
+  for(const p of (r.pedidos||[])){ if(!CACHE.pend.has(p.numero)) mapa.set(p.numero,p); if(!maior||p.atualizadoEm>maior) maior=p.atualizadoEm; }
+  CACHE.pedidos=[...mapa.values()].sort((a,b)=>a.numero-b.numero); CACHE.cursor=maior;
+  if(r.config && nSalvar===0){ CACHE.config=r.config; CACHE.versao=r.versao; syncCFG(); }
+  CACHE.pronto=true;
+}
+
 /* configuração da loja: cardápio, categorias, opções e dados (a gestão edita, o cardápio do cliente lê) */
 const CONF = {
-  get(){ let c=S.get("pipi-config",null);
+  get(){ let c = SRV ? (CACHE.config ? JSON.parse(JSON.stringify(CACHE.config)) : null) : S.get("pipi-config",null);
     if(!c||!c.produtos){ c=JSON.parse(JSON.stringify(PADRAO));
-      const ov=S.get("pipi-cardapio",{}); c.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); }
+      if(!SRV){ const ov=S.get("pipi-cardapio",{}); c.produtos.forEach(p=>{ const o=ov[p.id]; if(o){ if(o.preco>0) p.preco=o.preco; p.esgotado=!!o.esgotado; } }); } }
     c.loja=c.loja||{}; if(c.loja.mesas==null) c.loja.mesas=12; c.grupos=c.grupos||{}; c.categorias=c.categorias||[]; return c; },
-  set(c){ const ok=S.set("pipi-config",c); if(!ok) toast("Não coube na memória do aparelho. Use fotos menores ou remova alguma."); else syncCFG(); return ok; }
+  set(c){
+    if(SRV){
+      CACHE.config=c; syncCFG(); nSalvar++;
+      filaSalvar=filaSalvar.then(async()=>{
+        try{
+          const r=await PIPI.rpc("app_config_salvar",{p_token:tok(),p_config:CACHE.config,p_versao:CACHE.versao});
+          if(r.ok) CACHE.versao=r.versao;
+          else { toast("O cardápio foi alterado em outro aparelho. Atualizando…"); nSalvar--; CACHE.versao=0; await sincronizar(true); nSalvar++; }
+        }catch(e){ erroRpc(e); }
+        finally{ nSalvar--; }
+      });
+      return true;
+    }
+    const ok=S.set("pipi-config",c); if(!ok) toast("Não coube na memória do aparelho. Use fotos menores ou remova alguma."); else syncCFG(); return ok;
+  }
 };
 function syncCFG(){ const l=CONF.get().loja; if(l.endereco) CFG.endereco=l.endereco.split("·")[0].trim(); if(l.retiradaTempo) CFG.tempoRetirada=l.retiradaTempo; if(l.entrega&&l.entrega.tempo) CFG.tempoEntrega=l.entrega.tempo; CFG.mesas=l.mesas||12; }
 syncCFG();
@@ -416,7 +516,15 @@ const cats = () => CONF.get().categorias.map(c=>[c.id,c.nome]);
 const catInicial = () => (cats()[0]||["burgers"])[0];
 const formasPag = () => { const p=CONF.get().loja.pagamentos; return p&&p.length?p:PAGAMENTOS_PADRAO; };
 function membro(id){ return DB.equipe().find(e=>e.id===id); }
-function mesaUpd(n,patch){ const a=DB.mesas(); const m=a.find(x=>x.n===n); if(m) Object.assign(m,patch); DB.setMesas(a); return m; }
+function mesaUpd(n,patch){
+  if(!SRV){ const a=DBL.mesas(); const m=a.find(x=>x.n===n); if(m) Object.assign(m,patch); DBL.setMesas(a); return m; }
+  const m=CACHE.mesas.find(x=>x.n===n); if(!m) return null;
+  Object.assign(m,patch); if(patch.status==="ocupada" && !m.abertaEm) m.abertaEm=new Date().toISOString();
+  const corpo={}; ["status","pessoas","garcom"].forEach(k=>{ if(patch[k]!==undefined) corpo[k]=patch[k]; });
+  incr(CACHE.pendM,n);
+  PIPI.rpc("app_mesa_atualizar",{p_token:tok(),p_n:n,p_patch:corpo}).then(r=>trocarMesa(r)).catch(e=>{ erroRpc(e); sincronizar(true); }).finally(()=>decr(CACHE.pendM,n));
+  return m;
+}
 function contaMesa(n){ return DB.pedidos().filter(p=>p.tipo==="mesa"&&p.mesa===n&&p.contaAberta&&p.status!=="recusado"); }
 
 /* ======================= DADOS DE EXEMPLO ======================= */
@@ -616,7 +724,7 @@ function bip(){ if(!audio) return; const t=audio.currentTime;
 
 /* ======================= SESSÃO E ROTAS ======================= */
 const sess = { get(){ try{ return sessionStorage.getItem("pipi-user"); }catch(e){ return null; } }, set(id){ try{ id?sessionStorage.setItem("pipi-user",id):sessionStorage.removeItem("pipi-user"); }catch(e){} } };
-let user=null, view=null, sub={}, pos=null, mesaAberta=null, dashP="hoje", alvoLogin=null, pin="", vistos=null;
+let user=null, view=null, sub={}, pos=null, mesaAberta=null, dashP="hoje", alvoLogin=null, pin="", vistos=null, msgPin="";
 const TABS = {
   gerente:[["dash","📊 Dashboard"],["pedidos","🛎️ Pedidos"],["mesas","🍽️ Mesas"],["cozinha","👨‍🍳 Cozinha"],["cardapio","🍔 Cardápio"],["equipe","👥 Equipe"],["ajustes","⚙️ Ajustes"]],
   atendente:[["pedidos","🛎️ Pedidos"],["balcao","➕ Novo pedido"],["mesas","🍽️ Mesas"]],
@@ -625,18 +733,55 @@ const TABS = {
 };
 const linkDe = id => location.href.split("#")[0]+"#f-"+id;
 
-function rota(){
-  const h=location.hash.slice(1); const atual=sess.get();
-  if(h.startsWith("f-")){ const f=membro(h.slice(2)); if(f&&f.ativo&&atual!==f.id){ alvoLogin=f; pin=""; return telaPin(); } }
-  user = atual ? membro(atual) : null;
-  if(!user||!user.ativo){ sess.set(null); user=null; return telaEntrada(); }
+async function rota(){
+  const h=location.hash.slice(1);
+  if(SRV){
+    const ses=sessSrv.get();
+    if(h.startsWith("f-") && (!ses || ses.id!==h.slice(2))){
+      const id=h.slice(2); let info=null;
+      try{ info=await PIPI.rpc("app_func_publico",{p_slug:PIPI.cfg.slug,p_func:id}); }catch(e){ if(e.rede) return telaOffline(); }
+      if(info){ alvoLogin={id,nome:info.nome,funcao:info.funcao}; pin=""; msgPin=""; return telaPin(); }
+      return telaEntrada("Esse link não está mais valendo. Peça um novo ao gerente.");
+    }
+    if(!ses) return telaEntrada();
+    if(!CACHE.pronto){
+      const r=await sincronizar(true);
+      if(r==="rede") return telaOffline();
+      if(r==="sessao"){ sessSrv.set(null); return telaEntrada("Sua sessão acabou. Entre de novo com o PIN."); }
+    }
+    user=membro(ses.id);
+    if(!user||!user.ativo){ sessSrv.set(null); user=null; return telaEntrada("Seu acesso foi desativado."); }
+  } else {
+    const atual=sess.get();
+    if(h.startsWith("f-")){ const f=membro(h.slice(2)); if(f&&f.ativo&&atual!==f.id){ alvoLogin=f; pin=""; return telaPin(); } }
+    user = atual ? membro(atual) : null;
+    if(!user||!user.ativo){ sess.set(null); user=null; return telaEntrada(); }
+  }
   if(!view||!TABS[user.funcao].some(t=>t[0]===view)) view=TABS[user.funcao][0][0];
   vistos=null; desenhar();
 }
-addEventListener("hashchange",rota);
+addEventListener("hashchange",()=>{ rota(); });
 
 /* ---------- entrada e PIN ---------- */
-function telaEntrada(){
+function telaOffline(){
+  $("#app").innerHTML=`<div class="wrap"><div class="entrada" style="text-align:center">
+    <img class="logo" src="img/logo-branco.png" alt="Point do Pipi">
+    <h2 class="tt">Sem conexão</h2><p class="muted" style="margin:0">Não consegui falar com o sistema. Confira a internet. Vou tentar de novo sozinho.</p></div></div>`;
+  clearTimeout(telaOffline.t); telaOffline.t=setTimeout(rota,3000);
+}
+function telaEntrada(msg){
+  if(SRV){
+    $("#app").innerHTML=`<div class="wrap"><div class="entrada">
+      <img class="logo" src="img/logo-branco.png" alt="Point do Pipi">
+      <div style="text-align:center"><h2 class="tt">Entrar</h2>
+      <p class="muted" style="margin:6px 0 0">Abra o <b>link que a loja te enviou</b> ou digite o seu usuário.</p></div>
+      ${msg?`<p style="margin:0;text-align:center;color:#ff8a72;font-weight:700">${esc(msg)}</p>`:""}
+      <label class="f">Seu usuário<input class="i" id="entUser" autocapitalize="none" autocomplete="username" placeholder="Ex.: joao"></label>
+      <button class="b go w" type="button" data-act="continuar-user">Continuar</button>
+      <a class="b w" href="./" target="_blank" rel="noopener">🍔 Abrir o cardápio do cliente</a>
+    </div></div>`;
+    return;
+  }
   const eq=DB.equipe().filter(e=>e.ativo);
   $("#app").innerHTML=`<div class="wrap"><div class="entrada">
     <img class="logo" src="img/logo-branco.png" alt="Point do Pipi">
@@ -653,14 +798,29 @@ function telaPin(){
     <div><span class="av" style="margin:0 auto 8px;width:64px;height:64px;font-size:30px">${FUNCOES[f.funcao].ic}</span>
     <h2 class="tt">Olá, ${esc(f.nome)}</h2><p class="muted" style="margin:4px 0 0">${FUNCOES[f.funcao].nome} · digite seu PIN</p></div>
     <div class="pin-dots" id="dots">${[0,1,2,3].map(i=>`<i class="${i<pin.length?"on":""}"></i>`).join("")}</div>
+    <p style="margin:0;min-height:20px;font-size:13px;font-weight:700;color:#ff8a72" id="msgPin">${esc(msgPin)}</p>
     <div class="keypad">${[1,2,3,4,5,6,7,8,9].map(n=>`<button type="button" data-act="tecla" data-k="${n}">${n}</button>`).join("")}<button type="button" data-act="voltar-entrada" style="font-size:14px">Voltar</button><button type="button" data-act="tecla" data-k="0">0</button><button type="button" data-act="apagar" aria-label="Apagar">⌫</button></div>
-    <p class="muted" style="font-size:12.5px;margin:0">Protótipo: o PIN de ${esc(f.nome)} é <b class="num">${esc(f.pin)}</b></p>
+    ${SRV?"":`<p class="muted" style="font-size:12.5px;margin:0">Protótipo: o PIN de ${esc(f.nome)} é <b class="num">${esc(f.pin)}</b></p>`}
   </div></div>`;
 }
-function tecla(k){
+async function tecla(k){
   liberarSom();
   if(pin.length<4) pin+=k;
   if(pin.length===4){
+    if(SRV){
+      const p4=pin; pin=""; msgPin="Entrando…"; telaPin();
+      try{
+        const r=await PIPI.rpc("app_login",{p_slug:PIPI.cfg.slug,p_func:alvoLogin.id,p_pin:p4});
+        if(r.ok){
+          sessSrv.set({token:r.token,id:r.usuario.id}); CACHE.pronto=false; CACHE.cursor=null; alvoLogin=null; msgPin=""; view=null;
+          if(location.hash!=="#f-"+r.usuario.id) history.replaceState(null,"","#f-"+r.usuario.id);
+          await rota(); if(user) toast(`Bem-vindo(a), ${user.nome}!`); return;
+        }
+        msgPin = r.erro==="bloqueado" ? "Muitas tentativas. Aguarde 5 minutos e tente de novo."
+               : r.erro==="pin_errado" ? `PIN errado. ${r.restantes} tentativa(s) restante(s).` : "Acesso negado. Peça um link novo ao gerente.";
+      }catch(e){ msgPin=e.message; }
+      telaPin(); const d=$("#dots"); if(d) d.classList.add("err"); return;
+    }
     if(pin===alvoLogin.pin){ sess.set(alvoLogin.id); user=alvoLogin; alvoLogin=null; pin=""; view=null;
       if(location.hash!=="#f-"+user.id) history.replaceState(null,"","#f-"+user.id);
       rota(); toast(`Bem-vindo(a), ${user.nome}!`); return; }
@@ -872,7 +1032,7 @@ function vDash(){
 }
 
 /* ======================= GESTÃO: EDIÇÃO DO CARDÁPIO, OPÇÕES, EQUIPE E LOJA ======================= */
-let ger={card:"lista", ed:null, grp:null, func:null};
+let ger={card:"lista", ed:null, grp:null, func:null, imp:null};
 const slug = s => semAcento(s).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"item";
 const idUnico = (base,ids) => { let id=base,k=2; while(ids.includes(id)) id=base+"-"+(k++); return id; };
 const regraGrupo = g => g.max===1 ? (g.min?"Obrigatório · escolhe 1":"Opcional · até 1") : (g.min?`Obrigatório · de ${g.min} a ${g.max}`:`Opcional · até ${g.max}`);
@@ -884,6 +1044,7 @@ function vCardapio(){
   const c=CONF.get();
   if(ger.card==="editar" && ger.ed) return vEditarProduto(c);
   if(ger.card==="cats") return vCategorias(c);
+  if(ger.card==="importar") return vImportar(c);
   if(ger.card==="opcoes") return vOpcoes(c);
   if(ger.card==="grupo") return vGrupo(c);
   const orfaos=c.produtos.filter(p=>!c.categorias.some(x=>x.id===p.cat));
@@ -891,7 +1052,7 @@ function vCardapio(){
       <div class="ctl"><input class="i num pr" type="text" inputmode="decimal" autocomplete="off" data-act-in="preco" data-id="${p.id}" value="${Number(p.preco).toFixed(2).replace(".",",")}" aria-label="Preço de ${esc(p.nome)}">
       <label class="sw" title="Disponível"><input type="checkbox" data-act-in="disp" data-id="${p.id}" ${p.esgotado?"":"checked"} aria-label="${esc(p.nome)} disponível"><i></i></label>
       <button class="b sm" type="button" data-g="editar" data-id="${p.id}">Editar</button></div></div>`;
-  return `<div class="sec-h"><h2 class="tt">Cardápio</h2><div class="row"><button class="b sm" type="button" data-g="card-cats">🗂️ Categorias</button><button class="b sm" type="button" data-g="card-opcoes">➕ Opções e adicionais</button><button class="b sm go" type="button" data-g="novo">+ Novo produto</button></div></div>
+  return `<div class="sec-h"><h2 class="tt">Cardápio</h2><div class="row"><button class="b sm" type="button" data-g="card-importar">📥 Importar em massa</button><button class="b sm" type="button" data-g="card-cats">🗂️ Categorias</button><button class="b sm" type="button" data-g="card-opcoes">➕ Opções e adicionais</button><button class="b sm go" type="button" data-g="novo">+ Novo produto</button></div></div>
     <p class="muted" style="margin:-4px 0 12px;font-size:12.5px">Mudou aqui, mudou no cardápio do cliente. Chave verde = disponível; desligue quando acabar o ingrediente.</p>
     <div class="card">${c.categorias.map(cat=>{ const ps=c.produtos.filter(p=>p.cat===cat.id);
       return `<h3 class="cat-h">${esc(cat.nome)} <span class="num">(${ps.length})</span></h3>${ps.length?ps.map(linha).join(""):`<p class="muted" style="margin:4px 0 10px">Nenhum produto nesta categoria.</p>`}`; }).join("")}
@@ -970,6 +1131,238 @@ function vGrupo(c){
   </div>`;
 }
 
+/* ---------- IMPORTAÇÃO EM MASSA (planilha + fotos) ---------- */
+const novoImp = () => ({ linhas:[], fotos:[], texto:"", atualizar:true, lendo:false, importando:false, erroPlanilha:"", resultado:"" });
+const norm = s => semAcento(String(s||"")).toLowerCase().trim();
+const CAB = { categoria:["categoria","secao","grupo"], nome:["nome","produto","item","lanche"], desc:["descricao","desc","ingredientes"],
+  preco:["preco","valor","preco (r$)"], etiqueta:["etiqueta","destaque","tag","selo"], opcoes:["opcoes","grupos","adicionais"],
+  disp:["disponivel","ativo","status"], foto:["foto","imagem","arquivo","fotos"] };
+const MODELO_CSV = [
+  "categoria;nome;descricao;preco;etiqueta;opcoes;disponivel;foto",
+  "Burgers;Pipi Bacon;Pão brioche, blend 150g, bacon crocante e cheddar.;32,90;Novidade;ponto|turbinar|molho;sim;pipi-bacon.jpg",
+  "Porções;Onion Rings;Anéis de cebola empanados. 200g.;16,90;;molho;sim;",
+  "Bebidas;Suco de Maracujá;Natural, 500ml.;9,90;;;sim;"
+].join("\n");
+
+function parseCSV(txt){
+  txt = String(txt||"").replace(/^﻿/,"");
+  const primeira = txt.split(/\r?\n/).find(l=>l.trim()) || "";
+  const cont = ch => { let q=false,n=0; for(const c of primeira){ if(c==='"') q=!q; else if(!q && c===ch) n++; } return n; };
+  const sep = [";","\t",","].map(ch=>[ch,cont(ch)]).sort((a,b)=>b[1]-a[1])[0][0];
+  const rows=[]; let row=[], cel="", q=false;
+  for(let i=0;i<txt.length;i++){ const c=txt[i];
+    if(q){ if(c==='"'){ if(txt[i+1]==='"'){ cel+='"'; i++; } else q=false; } else cel+=c; }
+    else if(c==='"') q=true;
+    else if(c===sep){ row.push(cel); cel=""; }
+    else if(c==="\n"||c==="\r"){ if(c==="\r"&&txt[i+1]==="\n") i++; row.push(cel); cel=""; if(row.some(x=>x.trim()!=="")) rows.push(row); row=[]; }
+    else cel+=c; }
+  row.push(cel); if(row.some(x=>x.trim()!=="")) rows.push(row);
+  return rows;
+}
+function parsePreco(v){ let t=String(v==null?"":v).replace(/R\$|\s/gi,""); if(!t) return NaN; if(t.includes(",")) t=t.replace(/\./g,"").replace(",","."); const n=parseFloat(t); return isFinite(n)?n:NaN; }
+function linhasDe(rows){
+  if(!rows.length) throw new Error("A planilha está vazia.");
+  const cab=rows[0].map(norm), mapa={};
+  for(const k in CAB){ const i=cab.findIndex(h=>CAB[k].includes(h)); if(i>=0) mapa[k]=i; }
+  if(mapa.nome==null) throw new Error("Não achei a coluna “nome” na primeira linha. Baixe o modelo para ver o formato certo.");
+  const g = (r,k) => mapa[k]==null ? "" : String(r[mapa[k]]==null?"":r[mapa[k]]).trim();
+  return rows.slice(1).map((r,ix)=>({ n:ix+2, categoria:g(r,"categoria"), nome:g(r,"nome"), desc:g(r,"desc"), preco:parsePreco(g(r,"preco")),
+      etiqueta:g(r,"etiqueta"), opcoes:g(r,"opcoes"), disp:g(r,"disp"), foto:g(r,"foto"), temDisp:mapa.disp!=null }))
+    .filter(l=>l.nome||l.categoria||l.desc);
+}
+function carregarXLSX(){
+  if(window.XLSX) return Promise.resolve(window.XLSX);
+  return new Promise((ok,er)=>{ const s=document.createElement("script");
+    s.src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js";
+    s.onload=()=>window.XLSX?ok(window.XLSX):er(new Error("x")); s.onerror=()=>er(new Error("x")); document.head.appendChild(s); })
+    .catch(()=>{ throw new Error("Não consegui abrir arquivo Excel agora. No Excel, use Salvar como → CSV e envie de novo."); });
+}
+async function textoDoArquivo(file){
+  if(/\.(xlsx|xls)$/i.test(file.name)){
+    const X=await carregarXLSX(); const wb=X.read(await file.arrayBuffer(),{type:"array"});
+    return X.utils.sheet_to_csv(wb.Sheets[wb.SheetNames[0]],{FS:";",RS:"\n"});
+  }
+  return await file.text();
+}
+
+/* grupos citados na célula "opções": por id ou pelo título */
+function resolverGrupos(texto,c){
+  const ids=[], faltam=[];
+  for(const t of String(texto||"").split(/[|,]/).map(x=>x.trim()).filter(Boolean)){
+    const n=norm(t); let k=Object.keys(c.grupos).find(id=>norm(id)===n) || Object.keys(c.grupos).find(id=>norm(c.grupos[id].titulo)===n)
+      || Object.keys(c.grupos).find(id=>norm(c.grupos[id].titulo).includes(n) && n.length>=4);
+    if(k){ if(!ids.includes(k)) ids.push(k); } else faltam.push(t);
+  }
+  return {ids,faltam};
+}
+
+/* confere linhas da planilha e liga as fotos aos produtos (alvos) */
+function calcularImp(c){
+  const I=ger.imp, vistos=new Set(), linhas=[];
+  I.linhas.forEach((l,i)=>{
+    const r={...l, i, chave:"l"+i, erros:[], avisos:[], acao:"novo", produtoId:null};
+    if(!l.nome) r.erros.push("sem nome");
+    if(!l.categoria) r.erros.push("sem categoria");
+    if(!(l.preco>0)) r.erros.push("preço inválido");
+    const sl=slug(l.nome);
+    if(l.nome && vistos.has(sl)) r.erros.push("nome repetido na planilha"); else if(l.nome) vistos.add(sl);
+    const ex = l.nome ? c.produtos.find(p=>slug(p.nome)===sl) : null;
+    if(ex){ if(I.atualizar){ r.acao="atualiza"; r.produtoId=ex.id; } else { r.acao="ignora"; } }
+    const g=resolverGrupos(l.opcoes,c); r.grupos=g.ids; g.faltam.forEach(x=>r.avisos.push("grupo não encontrado: "+x));
+    if(r.erros.length) r.acao="erro";
+    linhas.push(r);
+  });
+  const usados=new Set(linhas.filter(r=>r.produtoId).map(r=>r.produtoId));
+  const alvos=[]; const porChave={};
+  linhas.forEach(r=>{ if(r.acao==="novo"||r.acao==="atualiza"){ const a={chave:r.chave,nome:r.nome,tipo:r.acao,linha:r}; alvos.push(a); porChave[a.chave]=a; } });
+  c.produtos.forEach(p=>{ if(!usados.has(p.id)){ const a={chave:"p"+p.id,nome:p.nome,tipo:"existente",produtoId:p.id}; alvos.push(a); porChave[a.chave]=a; } });
+  // liga fotos automaticamente (só as que o usuário ainda não escolheu na mão)
+  I.fotos.forEach(f=>{
+    if(f.manual) return;
+    const fs=f.slug; let achou=null;
+    const porColuna=linhas.find(r=>(r.acao==="novo"||r.acao==="atualiza") && r.foto && (norm(r.foto)===norm(f.nome) || slug(r.foto.replace(/\.[a-z0-9]+$/i,""))===fs));
+    if(porColuna) achou=porColuna.chave;
+    if(!achou){ const ig=alvos.filter(a=>slug(a.nome)===fs); if(ig.length===1) achou=ig[0].chave; }
+    if(!achou && fs.length>=4){ const pa=alvos.filter(a=>{ const s2=slug(a.nome); return s2.includes(fs)||fs.includes(s2); }); if(pa.length===1) achou=pa[0].chave; }
+    f.vinc=achou;
+  });
+  I.fotos.forEach(f=>{ if(f.vinc && !porChave[f.vinc]) f.vinc=null; });
+  const resumo={ novos:linhas.filter(r=>r.acao==="novo").length, atualiza:linhas.filter(r=>r.acao==="atualiza").length,
+    erros:linhas.filter(r=>r.acao==="erro").length, ignora:linhas.filter(r=>r.acao==="ignora").length, fotos:I.fotos.filter(f=>f.vinc).length };
+  return {linhas,alvos,porChave,resumo};
+}
+
+function vImportar(c){
+  const I=ger.imp, R=calcularImp(c), r=R.resumo;
+  const pode = (r.novos+r.atualiza+r.fotos)>0 && !I.importando;
+  const rotulo = { novo:"Novo", atualiza:"Atualiza", ignora:"Já existe (ignorado)", erro:"Erro" };
+  const corpoLinhas = R.linhas.length ? R.linhas.map(l=>{
+      const foto=I.fotos.find(f=>f.vinc===l.chave);
+      const th=foto?`<img class="thumb" src="${foto.dataUrl}" alt="">`:`<span class="thumb">${l.acao==="erro"?"⚠️":"🍔"}</span>`;
+      const meta=[esc(l.categoria||"—"), isFinite(l.preco)&&l.preco>0?brl(l.preco):"sem preço"].join(" · ");
+      const obs=[...l.erros.map(e=>`<span style="color:#ff8a72">${esc(e)}</span>`), ...l.avisos.map(a=>`<span style="color:var(--alerta)">${esc(a)}</span>`)];
+      return `<div class="lin2">${th}<div class="ln"><b>${esc(l.nome||"(sem nome)")}</b><small>linha ${l.n} · ${meta}${obs.length?" · "+obs.join(" · "):""}</small></div>
+        <div class="ctl"><span class="tipo" style="${l.acao==="erro"?"background:rgba(224,71,43,.2);color:#ff8a72":l.acao==="atualiza"?"color:var(--info)":l.acao==="novo"?"color:var(--ok)":""}">${rotulo[l.acao]}</span></div></div>`; }).join("")
+    : `<p class="muted" style="margin:0">Nenhuma planilha lida ainda. Você pode importar só as fotos (passo 2).</p>`;
+  const opts = sel => `<option value="">— não usar —</option>`+R.alvos.map(a=>`<option value="${esc(a.chave)}" ${a.chave===sel?"selected":""}>${esc(a.nome)}${a.tipo==="novo"?" (novo)":a.tipo==="atualiza"?" (atualiza)":""}</option>`).join("");
+  const fotosHTML = I.fotos.length ? `<div class="impfotos">${I.fotos.map(f=>`<div class="impfoto ${f.vinc?"":"sem"}"><img src="${f.dataUrl}" alt=""><small title="${esc(f.nome)}">${esc(f.nome)}</small>
+      <select class="i" data-imp-foto="${f.id}" aria-label="Produto da foto ${esc(f.nome)}">${opts(f.vinc)}</select></div>`).join("")}</div>
+      <button class="b sm no" type="button" data-imp="limpar-fotos">Remover todas as fotos</button>` : "";
+  return `<div class="sec-h"><div class="row">${voltarCard}<h2 class="tt">Importar em massa</h2></div></div>
+  <div class="dgrid" style="margin-top:0">
+    <section class="card stack"><h3>1 · Planilha com os produtos <span class="muted" style="font-weight:500">(opcional)</span></h3>
+      <p class="sub" style="margin:0">Cada linha é um produto. Baixe o modelo, preencha no Excel ou Google Planilhas e envie aqui.</p>
+      <div class="row"><button class="b sm" type="button" data-imp="modelo">⬇️ Baixar modelo</button><button class="b sm" type="button" data-imp="modelo-copiar">📋 Copiar modelo</button><button class="b sm" type="button" data-imp="atual">⬇️ Meu cardápio atual</button></div>
+      <label class="b w" for="impArq">📂 Escolher planilha (.xlsx, .xls ou .csv)</label><input type="file" id="impArq" accept=".xlsx,.xls,.csv,.txt,text/csv" hidden>
+      <label class="f">Ou cole aqui as linhas copiadas da planilha<textarea class="i" id="impTxt" rows="4" placeholder="categoria;nome;descricao;preco;...">${esc(I.texto)}</textarea></label>
+      <button class="b sm" type="button" data-imp="ler-texto">Ler o texto colado</button>
+      ${I.erroPlanilha?`<p style="margin:0;color:#ff8a72;font-weight:700">${esc(I.erroPlanilha)}</p>`:""}
+      <p class="muted" style="margin:0;font-size:12.5px">Colunas: <b>categoria, nome, descricao, preco, etiqueta, opcoes, disponivel, foto</b>. Em “opcoes” escreva os grupos separados por barra vertical (ex.: <b>ponto | turbinar | molho</b>). Preço aceita 26,90 ou R$ 26,90.</p>
+    </section>
+    <section class="card stack"><h3>2 · Fotos <span class="muted" style="font-weight:500">(opcional)</span></h3>
+      <p class="sub" style="margin:0">Escolha várias fotos de uma vez. Cada foto é ligada ao produto pelo nome do arquivo (ex.: <b>bacon-lovers.jpg</b> → Bacon Lovers). As que não casarem, você escolhe na lista.</p>
+      <label class="b w" for="impFotos">📷 Escolher fotos (várias de uma vez)</label><input type="file" id="impFotos" accept="image/*" multiple hidden>
+      ${I.lendo?`<p class="muted" style="margin:0" id="impLendo">Preparando fotos…</p>`:""}
+      ${fotosHTML}
+    </section>
+    <section class="card stack wide"><h3>3 · Conferir e importar</h3>
+      <label class="chk"><input type="checkbox" id="impAtualizar" ${I.atualizar?"checked":""}><span>Atualizar produtos que já existem<small>Se o nome for igual a um produto do cardápio, a linha atualiza preço e dados em vez de criar outro. Célula vazia não apaga o que já existe.</small></span></label>
+      <div class="row" style="gap:14px;font-weight:700"><span style="color:var(--ok)">${r.novos} novo(s)</span><span style="color:var(--info)">${r.atualiza} atualizado(s)</span><span>${r.fotos} foto(s) ligada(s)</span>${r.ignora?`<span class="muted">${r.ignora} ignorado(s)</span>`:""}${r.erros?`<span style="color:#ff8a72">${r.erros} com erro</span>`:""}</div>
+      <div>${corpoLinhas}</div>
+      ${r.erros?`<p class="muted" style="margin:0;font-size:12.5px">Linhas com erro não são importadas. Corrija a planilha e envie de novo, ou importe assim mesmo o restante.</p>`:""}
+      <div class="row"><button class="b go" type="button" data-imp="aplicar" ${pode?"":"disabled"}>${I.importando?"Importando…":"Importar tudo"}</button><span class="muted" id="impProg" style="font-size:13px">${esc(I.resultado)}</span></div>
+    </section>
+  </div>`;
+}
+
+async function lerPlanilhaTexto(texto){
+  const I=ger.imp; I.erroPlanilha="";
+  try{ const rows=parseCSV(texto); I.linhas=linhasDe(rows); if(!I.linhas.length) throw new Error("Não achei nenhum produto abaixo do cabeçalho."); }
+  catch(e){ I.erroPlanilha=e.message; I.linhas=[]; }
+  conteudo();
+}
+function baixarTexto(nome,texto){
+  const a=document.createElement("a"); a.href=URL.createObjectURL(new Blob(["﻿"+texto],{type:"text/csv;charset=utf-8"})); a.download=nome;
+  document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
+}
+function csvAtual(c){
+  const q=v=>/[;"\n]/.test(v)?'"'+String(v).replace(/"/g,'""')+'"':String(v);
+  const linhas=[MODELO_CSV.split("\n")[0]];
+  for(const cat of c.categorias) for(const p of c.produtos.filter(x=>x.cat===cat.id))
+    linhas.push([cat.nome,p.nome,p.desc||"",Number(p.preco).toFixed(2).replace(".",","),p.destaque||"",(p.grupos||[]).join("|"),p.esgotado?"não":"sim",""].map(q).join(";"));
+  return linhas.join("\n");
+}
+let idFoto=0;
+async function adicionarFotos(files){
+  const I=ger.imp; I.lendo=true; conteudo();
+  const lista=[...files].filter(f=>/^image\//.test(f.type)||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name));
+  let falhas=0;
+  for(const [k,f] of lista.entries()){
+    const el=document.getElementById("impLendo"); if(el) el.textContent=`Preparando fotos… ${k+1}/${lista.length}`;
+    try{
+      const dataUrl=await fotoQuadrada(f,900);
+      const base=f.name.replace(/\.[a-z0-9]+$/i,"").replace(/[\s_-]*\(?\d+\)?$/,"");
+      I.fotos.push({ id:"f"+(++idFoto), nome:f.name, slug:slug(base)||slug(f.name), dataUrl, vinc:null, manual:false });
+    }catch(e){ falhas++; }
+  }
+  I.lendo=false; if(falhas) toast(`${falhas} foto(s) não puderam ser lidas (formato não aceito).`);
+  conteudo();
+}
+
+async function aplicarImportacao(){
+  const I=ger.imp; if(I.importando) return;
+  const c=CONF.get(), R=calcularImp(c);
+  const fotosUsar=I.fotos.filter(f=>f.vinc && R.porChave[f.vinc]);
+  I.importando=true; conteudo();
+  const prog = t => { I.resultado=t; const el=document.getElementById("impProg"); if(el) el.textContent=t; };
+  try{
+    for(const [k,f] of fotosUsar.entries()){
+      if(!f.url){ prog(`Enviando fotos… ${k+1}/${fotosUsar.length}`); f.url = SRV ? await PIPI.subirFoto(tok(),f.dataUrl) : f.dataUrl; }
+    }
+    prog("Salvando o cardápio…");
+    const catId = nome => { let ct=c.categorias.find(x=>slug(x.nome)===slug(nome)); if(!ct){ ct={id:idUnico(slug(nome),c.categorias.map(x=>x.id)),nome:nome.trim(),sub:""}; c.categorias.push(ct); } return ct.id; };
+    const fotoDe = chave => { const f=I.fotos.find(x=>x.vinc===chave && x.url); return f?f.url:null; };
+    let criados=0, atualizados=0;
+    for(const l of R.linhas){
+      if(l.acao!=="novo" && l.acao!=="atualiza") continue;
+      const cid=catId(l.categoria); let p=l.produtoId?c.produtos.find(x=>x.id===l.produtoId):null;
+      const dados={ nome:l.nome, preco:Math.round(l.preco*100)/100, cat:cid };
+      if(l.desc) dados.desc=l.desc; if(l.etiqueta) dados.destaque=l.etiqueta;
+      if(l.opcoes) dados.grupos=l.grupos;
+      if(l.temDisp && l.disp) dados.esgotado=/^(nao|n|0|false|esgotado|inativo|indisponivel)$/.test(norm(l.disp));
+      const ft=fotoDe(l.chave); if(ft) dados.foto=ft;
+      if(p){ Object.assign(p,dados); atualizados++; }
+      else { p={ id:idUnico(slug(l.nome),c.produtos.map(x=>x.id)), desc:"", grupos:[], ...dados }; c.produtos.push(p); criados++; }
+    }
+    let soFotos=0;
+    for(const a of R.alvos){ if(a.tipo!=="existente") continue; const ft=fotoDe(a.chave); if(ft){ const p=c.produtos.find(x=>x.id===a.produtoId); if(p){ p.foto=ft; soFotos++; } } }
+    if(!CONF.set(c)) throw new Error("Não consegui salvar o cardápio.");
+    const partes=[]; if(criados) partes.push(`${criados} produto(s) novo(s)`); if(atualizados) partes.push(`${atualizados} atualizado(s)`); if(soFotos) partes.push(`${soFotos} foto(s) trocada(s)`);
+    toast("Importação concluída: "+(partes.join(", ")||"nada para importar")+".");
+    ger.imp=novoImp(); ger.card="lista"; conteudo(); window.scrollTo(0,0);
+  }catch(e){ I.importando=false; I.resultado=""; toast(e.message||"Não consegui importar. Tente de novo."); conteudo(); }
+}
+
+document.addEventListener("click",async ev=>{
+  const el=ev.target.closest("[data-imp]"); if(!el||!ger.imp) return; const a=el.dataset.imp;
+  if(a==="modelo") return baixarTexto("modelo-cardapio.csv",MODELO_CSV);
+  if(a==="atual") return baixarTexto("cardapio-atual.csv",csvAtual(CONF.get()));
+  if(a==="modelo-copiar"){ try{ await navigator.clipboard.writeText(MODELO_CSV); toast("Modelo copiado. Cole numa planilha."); }catch(e){ ger.imp.texto=MODELO_CSV; conteudo(); toast("Cole o modelo da caixa de texto na sua planilha."); } return; }
+  if(a==="ler-texto"){ const t=document.getElementById("impTxt"); ger.imp.texto=t?t.value:ger.imp.texto; return lerPlanilhaTexto(ger.imp.texto); }
+  if(a==="limpar-fotos"){ ger.imp.fotos=[]; return conteudo(); }
+  if(a==="aplicar") return aplicarImportacao();
+});
+document.addEventListener("change",async ev=>{
+  const t=ev.target; if(!ger.imp) return;
+  if(t.id==="impArq" && t.files && t.files[0]){
+    try{ const texto=await textoDoArquivo(t.files[0]); ger.imp.texto=""; await lerPlanilhaTexto(texto); }
+    catch(e){ ger.imp.erroPlanilha=e.message; conteudo(); } return; }
+  if(t.id==="impFotos" && t.files && t.files.length){ await adicionarFotos(t.files); return; }
+  if(t.id==="impAtualizar"){ ger.imp.atualizar=t.checked; return conteudo(); }
+  if(t.dataset && t.dataset.impFoto){ const f=ger.imp.fotos.find(x=>x.id===t.dataset.impFoto); if(f){ f.manual=true; f.vinc=t.value||null; conteudo(); } }
+});
+document.addEventListener("input",ev=>{ if(ger.imp && ev.target.id==="impTxt") ger.imp.texto=ev.target.value; });
+
 /* ---------- EQUIPE ---------- */
 function vEquipe(){
   const eq=DB.equipe(), hoje=vendasEntre(...janela("hoje"));
@@ -1023,8 +1416,8 @@ function vAjustes(){
     <section class="card stack"><h3>Links da loja</h3>
       <p class="sub" style="margin:0">Cardápio do cliente (link da bio)</p><div class="link">${esc(new URL("./",location.href).href)}</div>
       <p class="sub" style="margin:0">Sistema da equipe</p><div class="link">${esc(location.href.split("#")[0])}</div></section>
-    <section class="card stack"><h3>Dados de exemplo</h3><p class="sub" style="margin:0">Para demonstrar: recria 7 dias de vendas, mesas e equipe. O cardápio editado não é apagado.</p>
-      <button class="b w" type="button" data-act="resemear">Gerar movimento de exemplo de novo</button></section>
+    ${SRV?"":`<section class="card stack"><h3>Dados de exemplo</h3><p class="sub" style="margin:0">Para demonstrar: recria 7 dias de vendas, mesas e equipe. O cardápio editado não é apagado.</p>
+      <button class="b w" type="button" data-act="resemear">Gerar movimento de exemplo de novo</button></section>`}
   </div>`;
 }
 
@@ -1034,14 +1427,15 @@ document.addEventListener("click",ev=>{
   const el=ev.target.closest("[data-g]"); if(!el||el.disabled) return;
   const a=el.dataset.g, c=CONF.get(), ir=v=>{ ger.card=v; conteudo(); window.scrollTo(0,0); };
   const A={
-    "card-lista"(){ ger.ed=null; ir("lista"); }, "card-cats"(){ ir("cats"); }, "card-opcoes"(){ ir("opcoes"); },
+    "card-lista"(){ ger.ed=null; ir("lista"); }, "card-cats"(){ ir("cats"); }, "card-opcoes"(){ ir("opcoes"); }, "card-importar"(){ ger.imp=novoImp(); ir("importar"); },
     novo(){ ger.ed={nome:"",desc:"",preco:0,cat:(c.categorias[0]||{}).id,grupos:[],esgotado:false,foto:""}; ir("editar"); },
     editar(){ const p=c.produtos.find(x=>x.id===el.dataset.id); if(!p) return; ger.ed=JSON.parse(JSON.stringify(p)); ir("editar"); },
     "sem-foto"(){ lerForm(); ger.ed.foto=""; conteudo(); },
-    "salvar-prod"(){ lerForm(); const e=ger.ed;
+    async "salvar-prod"(){ lerForm(); const e=ger.ed;
       if(!e.nome){ toast("Coloque o nome do produto"); $("#edNome").focus(); return; }
       if(!(e.preco>0)){ toast("Coloque o preço"); $("#edPreco").focus(); return; }
       if(!e.cat){ toast("Crie uma categoria antes"); return; }
+      if(SRV && e.foto && e.foto.startsWith("data:")){ toast("Enviando a foto…"); try{ e.foto=await PIPI.subirFoto(tok(),e.foto); }catch(er){ toast(er.message); return; } }
       const dados={...e, preco:Math.round(e.preco*100)/100}; if(!dados.destaque) delete dados.destaque;
       if(e.id){ const i=c.produtos.findIndex(p=>p.id===e.id); c.produtos[i]={...c.produtos[i],...dados}; }
       else { dados.id=idUnico(slug(e.nome),c.produtos.map(p=>p.id)); c.produtos.push(dados); }
@@ -1067,14 +1461,14 @@ document.addEventListener("click",ev=>{
       if(CONF.set(c)){ toast("Grupo excluído"); ger.grp=null; ir("opcoes"); } },
     "f-editar"(){ ger.func=el.dataset.id; conteudo(); }, "f-cancelar"(){ ger.func=null; conteudo(); },
     "f-pin-novo"(){ $("#fPin").value=String(Math.floor(1000+Math.random()*9000)); },
-    "f-salvar"(){ const eq=DB.equipe(), f=eq.find(x=>x.id===el.dataset.id), nome=$("#fNome").value.trim(), funcao=$("#fFuncao").value, pinv=$("#fPin").value.trim();
+    async "f-salvar"(){ const eq=DB.equipe(), f=eq.find(x=>x.id===el.dataset.id), nome=$("#fNome").value.trim(), funcao=$("#fFuncao").value, pinv=$("#fPin").value.trim();
       if(!nome){ toast("Coloque o nome"); return; } if(!/^\d{4}$/.test(pinv)){ toast("O PIN precisa ter 4 números"); $("#fPin").focus(); return; }
       if(f.id===user.id && funcao!=="gerente"){ toast("Você não pode tirar a sua própria função de gestão"); return; }
-      Object.assign(f,{nome,funcao,pin:pinv}); DB.setEquipe(eq); if(f.id===user.id){ user=f; }
+      const salvo=await DB.equipeSalvar({...f,nome,funcao,pin:pinv}); if(f.id===user.id){ user=membro(f.id)||user; }
       ger.func=null; desenhar(); toast(`${nome} atualizado`); },
-    "f-excluir"(){ const eq=DB.equipe(), f=eq.find(x=>x.id===el.dataset.id); if(!f||f.id===user.id) return;
-      if(!confirmar(el,"Toque de novo para excluir")) return; DB.setEquipe(eq.filter(x=>x.id!==f.id)); ger.func=null; conteudo(); toast(`${f.nome} excluído · o link dele parou de funcionar`); },
-    "loja-salvar"(){ let wa=$("#lWa").value.replace(/\D/g,""); if(wa.length===10||wa.length===11) wa="55"+wa;
+    async "f-excluir"(){ const eq=DB.equipe(), f=eq.find(x=>x.id===el.dataset.id); if(!f||f.id===user.id) return;
+      if(!confirmar(el,"Toque de novo para excluir")) return; await DB.equipeExcluir(f.id); ger.func=null; conteudo(); toast(`${f.nome} excluído · o link dele parou de funcionar`); },
+    async "loja-salvar"(){ let wa=$("#lWa").value.replace(/\D/g,""); if(wa.length===10||wa.length===11) wa="55"+wa;
       if(wa.length<12){ toast("Confira o WhatsApp com DDD"); $("#lWa").focus(); return; }
       const pags=[...document.querySelectorAll(".lPag:checked")].map(x=>x.value); if(!pags.length){ toast("Marque pelo menos uma forma de pagamento"); return; }
       const hor={}; for(let i=0;i<7;i++){ const ab=document.querySelector(`.hAb[data-d="${i}"]`).checked; hor[i]=ab?[document.querySelector(`.hIni[data-d="${i}"]`).value||"18:00",document.querySelector(`.hFim[data-d="${i}"]`).value||"23:30"]:null; }
@@ -1082,13 +1476,11 @@ document.addEventListener("click",ev=>{
       c.loja={...c.loja, whatsapp:wa, endereco:$("#lEnd").value.trim(), retiradaTempo:$("#lRet").value.trim(), mesas, pagamentos:pags, horarios:hor,
         entrega:{...(c.loja.entrega||{}), ativa:$("#lEnt").checked, taxa:precoNum($("#lTaxa").value), pedidoMinimo:precoNum($("#lMin").value), tempo:$("#lTempo").value.trim(), obs:$("#lObs").value.trim()}};
       if(!CONF.set(c)) return;
-      const ms=DB.mesas(); let aviso="";
-      for(let n=ms.length+1;n<=mesas;n++) ms.push({n,status:"livre",abertaEm:null,garcom:null,pessoas:0});
-      const sobra=ms.filter(m=>m.n>mesas); if(sobra.some(m=>m.status!=="livre")) aviso=" Algumas mesas acima do novo número estão ocupadas e foram mantidas.";
-      DB.setMesas(ms.filter(m=>m.n<=mesas||m.status!=="livre"));
+      const aviso=DB.mesas().some(m=>m.n>mesas&&m.status!=="livre") ? " Algumas mesas acima do novo número estão ocupadas e foram mantidas." : "";
+      await DB.mesasAjustar(mesas);
       toast("Dados da loja salvos."+aviso); conteudo(); }
   };
-  if(A[a]) A[a]();
+  if(A[a]){ const r=A[a](); if(r&&r.catch) r.catch(erroRpc); }
 });
 document.addEventListener("change",async ev=>{
   const t=ev.target;
@@ -1110,7 +1502,8 @@ document.addEventListener("click",e=>{
     escolher(){ alvoLogin=membro(el.dataset.id); pin=""; telaPin(); },
     tecla(){ tecla(el.dataset.k); }, apagar(){ pin=pin.slice(0,-1); telaPin(); },
     "voltar-entrada"(){ alvoLogin=null; pin=""; history.replaceState(null,"",location.pathname+location.search); telaEntrada(); },
-    sair(){ sess.set(null); user=null; view=null; mesaAberta=null; pos=null; history.replaceState(null,"",location.pathname+location.search); telaEntrada(); },
+    "continuar-user"(){ const id=slug(($("#entUser").value||"")); if(!id) return; if(location.hash==="#f-"+id) rota(); else location.hash="f-"+id; },
+    sair(){ if(SRV){ const t=tok(); if(t) PIPI.rpc("app_logout",{p_token:t}).catch(()=>{}); sessSrv.set(null); CACHE.pronto=false; CACHE.pedidos=[]; CACHE.cursor=null; CACHE.config=null; CACHE.versao=0; } else sess.set(null); user=null; view=null; mesaAberta=null; pos=null; history.replaceState(null,"",location.pathname+location.search); telaEntrada(); },
     imp(){ impStatus(); try{ $("#dlgImp").showModal(); }catch(x){ $("#dlgImp").setAttribute("open",""); } },
     aba(){ view=el.dataset.v; mesaAberta=null; pos=null; sub.pag=null; ger.card="lista"; ger.ed=null; ger.func=null; desenhar(); window.scrollTo(0,0); },
     sub(){ sub[el.dataset.k]=el.dataset.v; conteudo(); },
@@ -1128,25 +1521,25 @@ document.addEventListener("click",e=>{
     "cancelar-pos"(){ pos=null; if(view==="balcao") pos={itens:{},cat:catInicial(),obs:"",cliente:"",pag:"Pix"}; conteudo(); },
     poscat(){ pos.cat=el.dataset.c; conteudo(); },
     pos(){ const id=el.dataset.id; pos.itens[id]=Math.max(0,(pos.itens[id]||0)+Number(el.dataset.d)); conteudo(); },
-    "enviar-mesa"(){ const m=DB.mesas().find(x=>x.n===mesaAberta), itens=itensPOS(), sub2=itens.reduce((s,i)=>s+i.qtd*i.preco,0);
-      const p=DB.add({numero:DB.seq(),criadoEm:new Date().toISOString(),aceitoEm:new Date().toISOString(),status:"aceito",tipo:"mesa",mesa:m.n,cliente:"",fone:"",endereco:null,itens,obs:pos.obs,subtotal:sub2,taxa:0,total:sub2,pagamento:"",funcionario:m.garcom||user.id,pago:false,contaAberta:true});
+    async "enviar-mesa"(){ if(!pos||pos.enviando) return; pos.enviando=true; const m=DB.mesas().find(x=>x.n===mesaAberta), itens=itensPOS(), sub2=itens.reduce((s,i)=>s+i.qtd*i.preco,0);
+      const p=await DB.criar({aceitoEm:new Date().toISOString(),status:"aceito",tipo:"mesa",mesa:m.n,cliente:"",fone:"",endereco:null,itens,obs:pos.obs,subtotal:sub2,taxa:0,total:sub2,pagamento:"",funcionario:m.garcom||user.id,pago:false,contaAberta:true});
       if(m.status==="conta") mesaUpd(m.n,{status:"ocupada"});
       pos=null; conteudo(); atualizarBadges(); imprimirComanda(p); },
     "pedir-conta"(){ const m=mesaUpd(Number(el.dataset.m),{status:"conta"}); conteudo(); imprimir([cupomConta(m,contaMesa(m.n),Imp.cols)],"Conta para conferência do cliente."); },
     pag(){ sub.pag=el.dataset.p; conteudo(); },
-    "fechar-mesa"(){ const mn=Number(el.dataset.m), a=DB.pedidos(); a.forEach(p=>{ if(p.tipo==="mesa"&&p.mesa===mn&&p.contaAberta){ p.contaAberta=false; p.pago=true; p.pagamento=sub.pag; if(p.status==="aceito"||p.status==="pronto") p.status="concluido"; } });
-      DB.setPedidos(a); mesaUpd(mn,{status:"livre",abertaEm:null,garcom:null,pessoas:0}); toast(`Mesa ${mn} fechada · ${sub.pag}`); mesaAberta=null; sub.pag=null; conteudo(); atualizarBadges(); },
-    "lancar-balcao"(){ const itens=itensPOS(), s2=itens.reduce((s,i)=>s+i.qtd*i.preco,0);
-      const p=DB.add({numero:DB.seq(),criadoEm:new Date().toISOString(),aceitoEm:new Date().toISOString(),status:"aceito",tipo:"balcao",cliente:pos.cliente,fone:"",endereco:null,itens,obs:pos.obs,subtotal:s2,taxa:0,total:s2,pagamento:pos.pag,troco:"",funcionario:user.id,pago:true});
+    async "fechar-mesa"(){ const mn=Number(el.dataset.m);
+      await DB.mesaFechar(mn,sub.pag); toast(`Mesa ${mn} fechada · ${sub.pag}`); mesaAberta=null; sub.pag=null; conteudo(); atualizarBadges(); },
+    async "lancar-balcao"(){ if(!pos||pos.enviando) return; pos.enviando=true; const itens=itensPOS(), s2=itens.reduce((s,i)=>s+i.qtd*i.preco,0);
+      const p=await DB.criar({aceitoEm:new Date().toISOString(),status:"aceito",tipo:"balcao",cliente:pos.cliente,fone:"",endereco:null,itens,obs:pos.obs,subtotal:s2,taxa:0,total:s2,pagamento:pos.pag,troco:"",funcionario:user.id,pago:true});
       pos={itens:{},cat:catInicial(),obs:"",cliente:"",pag:"Pix"}; conteudo(); atualizarBadges(); imprimirPedido(p); },
     copiar(){ const t=linkDe(el.dataset.id); const ok=()=>toast("Link copiado"); try{ navigator.clipboard.writeText(t).then(ok,()=>selecionar(el)); }catch(x){ selecionar(el); } },
-    ativo(){ const a=DB.equipe(), f=a.find(x=>x.id===el.dataset.id); f.ativo=!f.ativo; DB.setEquipe(a); conteudo(); toast(f.ativo?`${f.nome} reativado`:`${f.nome} desativado: o link parou de funcionar`); },
-    "add-func"(){ const nome=$("#novoNome").value.trim(); if(!nome){ $("#novoNome").focus(); toast("Coloque o nome do funcionário"); return; }
+    async ativo(){ const f=DB.equipe().find(x=>x.id===el.dataset.id); await DB.equipeSalvar({...f,ativo:!f.ativo}); conteudo(); toast(!f.ativo?`${f.nome} reativado`:`${f.nome} desativado: o link parou de funcionar`); },
+    async "add-func"(){ const nome=$("#novoNome").value.trim(); if(!nome){ $("#novoNome").focus(); toast("Coloque o nome do funcionário"); return; }
       const a=DB.equipe(), base=semAcento(nome).toLowerCase().replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"")||"func"; let id=base, k=2; while(a.some(x=>x.id===id)) id=base+"-"+(k++);
-      const novo={id,nome,funcao:$("#novaFuncao").value,pin:String(Math.floor(1000+Math.random()*9000)),ativo:true}; a.push(novo); DB.setEquipe(a); conteudo(); toast(`${nome} adicionado · PIN ${novo.pin}`); },
+      const novo={id,nome,funcao:$("#novaFuncao").value,pin:String(Math.floor(1000+Math.random()*9000)),ativo:true}; await DB.equipeSalvar(novo); conteudo(); toast(`${nome} adicionado · PIN ${novo.pin}`); },
     resemear(){ semear(true); vistos=null; desenhar(); toast("Movimento de exemplo recriado"); }
   };
-  if(acoes[a]) acoes[a]();
+  if(acoes[a]){ const r=acoes[a](); if(r&&r.catch) r.catch(erroRpc); }
 });
 function selecionar(el){ const l=el.closest(".func").querySelector(".link"); const r=document.createRange(); r.selectNodeContents(l); const s=getSelection(); s.removeAllRanges(); s.addRange(r); toast("Link selecionado: copie e cole"); }
 document.addEventListener("input",e=>{ const b=e.target.dataset.bind; if(b&&pos) pos[b]=e.target.value; });
@@ -1159,8 +1552,17 @@ document.addEventListener("pointermove",e=>{ const tip=$("#tip"); if(tip.hidden)
 function relevantes(){ if(!user) return new Set(); const ped=DB.pedidos();
   const f = user.funcao==="cozinha" ? p=>p.status==="aceito" : user.funcao==="garcom" ? p=>p.tipo==="mesa"&&p.status==="pronto"&&p.funcionario===user.id : p=>p.status==="novo";
   return new Set(ped.filter(f).map(p=>p.numero)); }
-function tique(){
+async function tique(){
   if(!user) return;
+  if(SRV){
+    const r=await sincronizar(false);
+    if(r==="sessao"){ erroRpc({status:401}); return; }
+    if(!user) return;
+    const u=membro(user.id);
+    if(!u||!u.ativo){ erroRpc({status:401}); return; }
+    if(u.funcao!==user.funcao){ user=u; view=null; desenhar(); return; }
+    user=u;
+  }
   const agora=relevantes();
   if(vistos){ const novos=[...agora].filter(x=>!vistos.has(x)); if(novos.length){ bip(); toast(user.funcao==="cozinha"?"🔔 Pedido novo na cozinha!":user.funcao==="garcom"?"🔔 Pedido pronto para servir!":"🔔 Pedido novo!"); } }
   vistos=agora;
@@ -1171,9 +1573,11 @@ function tique(){
 }
 setInterval(tique,3000);
 setInterval(()=>{ if(user&&["pedidos","cozinha","servir"].includes(view)&&relevantes().size&&user.funcao!=="gerente") bip(); },8000);
-addEventListener("storage",e=>{ if(e.key==="pipi-pedidos") tique(); });
+if(!SRV) addEventListener("storage",e=>{ if(e.key==="pipi-pedidos") tique(); });
+document.addEventListener("pointerdown",()=>liberarSom(),{once:true,passive:true});
 
-semear(false);
+if(SRV){ const d=document.querySelector(".demo"); if(d) d.remove(); }
+if(!SRV) semear(false);
 rota();
 })();
 </script>
