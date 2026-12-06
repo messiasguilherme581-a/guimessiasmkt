@@ -322,15 +322,16 @@ const PAGAMENTOS_PADRAO = ["Pix","Cartão de crédito","Cartão de débito","Din
 /*PADRAO-INICIO*/
 const PADRAO = (function(){
 const GRUPOS = {
-  ponto:    { titulo:"Qual o ponto da carne? 🔥", min:1, max:1, opcoes:[["Mal passado"],["Ao ponto"],["Bem passado"]] },
-  retirar:  { titulo:"Quer tirar algum ingrediente?", min:0, max:4, cada:1, opcoes:[["Sem cebola"],["Sem tomate"],["Sem alface"],["Sem picles"]] },
-  turbinar: { titulo:"Quer turbinar seu burger?", min:0, max:5, opcoes:[["Carne extra 150g",8.9],["Bacon extra",4.9],["Cheddar extra",2.9],["Ovo",2.5],["Cebola caramelizada",2.9]] },
-  molho:    { titulo:"Vai um molho pra acompanhar?", min:0, max:3, opcoes:[["Maionese da casa",1],["Maionese de alho",1],["Barbecue",1.5],["Molho cheddar",2]] },
-  acomp:    { titulo:"Vai uma batatinha também? 🍟", min:0, max:1, opcoes:[["Fritas da Casa P",12.9],["Refrigerante lata",6.5],["Fritas P + Refri lata",16.9]] },
-  refri:    { titulo:"Qual refrigerante?", min:1, max:1, opcoes:[["Coca-Cola"],["Coca-Cola Zero"],["Guaraná Antarctica"],["Guaraná Zero"],["Fanta Laranja"]] },
-  refriCombo:{ titulo:"Qual o refri do combo?", min:1, max:1, opcoes:[["Coca-Cola"],["Coca-Cola Zero"],["Guaraná Antarctica"],["Guaraná Zero"]] },
-  casal:    { titulo:"Escolha os 2 burgers", min:2, max:2, opcoes:[["Pipi Clássico"],["Smash Duplo"],["Bacon Lovers",3]] },
-  suco:     { titulo:"Qual o sabor?", min:1, max:1, opcoes:[["Laranja"],["Maracujá"],["Limão"]] }
+  molho: {"titulo":"Escolha o molho","min":1,"max":1,"opcoes":[["Cheddar"],["Barbecue"],["Cream cheese"],["Creme de milho"],["Mostarda e mel"],["Da casa com alho"]]},
+  adicionais: {"titulo":"Quer adicionar algo?","min":0,"max":10,"opcoes":[["Hambúrguer",10],["Queijo cheddar",3],["Mussarela",3],["Bacon",3],["Calabresa",3],["Presunto",3],["Ovo",3],["Molho",3],["Anel de cebola",2]]},
+  baguete_carne: {"titulo":"Escolha a carne","min":1,"max":1,"opcoes":[["Cupim"],["Frango"],["Carne de sol"]]},
+  baguete_molho: {"titulo":"Escolha o molho","min":1,"max":1,"opcoes":[["Barbecue"],["Creme de milho"],["Da casa com alho"]]},
+  exclusivo_carne: {"titulo":"Escolha a carne","min":1,"max":1,"opcoes":[["Filé"],["Alcatra"],["Frango"],["Coração de galinha"]]},
+  picanha_acomp: {"titulo":"Acompanhamento","min":1,"max":1,"opcoes":[["Macaxeira"],["Batata frita"]]},
+  cuscuz_ovo: {"titulo":"Quer adicionar ovo?","min":0,"max":1,"opcoes":[["Adicional de ovo",2]]},
+  coca: {"titulo":"Prefere Coca-Cola? (R$ 2,00 a mais)","min":0,"max":1,"opcoes":[["Coca-Cola",2]]},
+  suco_sabor: {"titulo":"Qual o sabor?","min":1,"max":1,"opcoes":[["Abacaxi com hortelã"],["Morango turbinado"],["Açaí detonador"],["Maracujá"],["Morango"],["Graviola"],["Abacaxi"],["Acerola"],["Goiaba"],["Cajá"],["Caju"]]},
+  suco_leite: {"titulo":"Com ou sem leite?","min":1,"max":1,"opcoes":[["Sem leite"],["Com leite",1]]}
 };
 const LOJA = {
   demo: true,
@@ -347,31 +348,58 @@ const LOJA = {
     4:["18:00","23:30"], 5:["18:00","00:00"], 6:["18:00","00:00"]
   },
   retiradaTempo: "20 a 30 min",
-  entrega: { ativa: true, taxa: 6, tempo: "40 a 60 min", pedidoMinimo: 25, obs: "Consulte os bairros atendidos." },
+  entrega: { ativa: true, taxa: 6, tempo: "40 a 60 min", pedidoMinimo: 0, obs: "Consulte os bairros atendidos." },
   pagamentos: ["Pix","Cartão de crédito","Cartão de débito","Dinheiro"],
   heroVideo: "",
   heroPoster: "",
   heroImagem: "img/hero-burger.jpg",
   categorias: [
-    { id:"burgers", nome:"Burgers", sub:"Blend da casa, pão brioche selado na manteiga" },
-    { id:"sanduiches", nome:"Sanduíches", sub:"Na baguete, direto da chapa" },
-    { id:"combos",  nome:"Combos",  sub:"Burger + fritas + bebida" },
-    { id:"porcoes", nome:"Porções", sub:"Pra dividir (ou não)" },
-    { id:"bebidas", nome:"Bebidas", sub:"Geladas" }
+    {"id":"hamburguer","nome":"Hambúrguer","sub":"Escolha o molho e turbine com os adicionais"},
+    {"id":"hot-dog","nome":"Hot Dog","sub":""},
+    {"id":"baguete","nome":"Baguete","sub":""},
+    {"id":"novidades","nome":"Novidades","sub":"Os lançamentos da casa"},
+    {"id":"batatas","nome":"Batatas","sub":""},
+    {"id":"petiscos","nome":"Petiscos","sub":""},
+    {"id":"cuscuz","nome":"Cuscuz","sub":"Só de quarta a sexta"},
+    {"id":"combos","nome":"Combos","sub":""},
+    {"id":"bebidas","nome":"Bebidas","sub":""}
   ],
   produtos: [
-    { id:"classico", cat:"burgers", nome:"Pipi Clássico", desc:"Pão brioche, blend 150g, cheddar, queijo coalho grelhado, alface, tomate e maionese da casa.", preco:26.9, destaque:"Mais pedido", foto:"img/classico.jpg", grupos:["ponto","retirar","turbinar","molho","acomp"] },
-    { id:"bacon", cat:"burgers", nome:"Bacon Lovers", desc:"Blend 150g, cheddar duplo, bacon crocante e cebola caramelizada.", preco:32.9, foto:"img/bacon-lovers.jpg", video:"img/bacon-video.mp4", grupos:["ponto","turbinar","molho","acomp"] },
-    { id:"smash", cat:"burgers", nome:"Smash Duplo", desc:"Dois smash 90g bem selados, queijo prato derretido, picles e molho especial.", preco:29.9, grupos:["retirar","turbinar","molho","acomp"] },
-    { id:"completo", cat:"burgers", nome:"Pipi Completo", desc:"Blend 150g, cheddar, presunto, ovo, tomate, alface e molho especial.", preco:34.9, foto:"img/completo.jpg", grupos:["ponto","retirar","turbinar","molho","acomp"] },
-    { id:"monstro", cat:"burgers", nome:"Monstrão", desc:"Dois blends 150g, cheddar, queijo coalho grelhado, bacon, cebola, alface e maionese da casa. Prepara a fome.", preco:42.9, destaque:"Desafio", foto:"img/monstrao.jpg", grupos:["ponto","turbinar","molho","acomp"] },
-    { id:"baguete", cat:"sanduiches", nome:"Baguete de Carne Desfiada", desc:"Baguete tostada na chapa com carne desfiada, queijo, barbecue e alface.", preco:29.9, foto:"img/baguete.jpg", grupos:["retirar","molho","acomp"] },
-    { id:"c1", cat:"combos", nome:"Combo Clássico", desc:"Pipi Clássico + fritas 150g + refri lata.", preco:39.9, grupos:["ponto","refriCombo","molho"] },
-    { id:"c2", cat:"combos", nome:"Combo Casal", desc:"2 burgers à escolha da casa + fritas grande + refri 1L.", preco:79.9, grupos:["casal","molho"] },
-    { id:"fritas", cat:"porcoes", nome:"Fritas da Casa", desc:"Batata rústica com páprica e sal grosso. 300g.", preco:18.9, grupos:["molho"] },
-    { id:"fritas-cb", cat:"porcoes", nome:"Fritas Cheddar & Bacon", desc:"Fritas 300g cobertas com cheddar cremoso e bacon.", preco:26.9 },
-    { id:"refri", cat:"bebidas", nome:"Refrigerante lata", desc:"350ml bem gelado.", preco:6.5, grupos:["refri"] },
-    { id:"suco", cat:"bebidas", nome:"Suco natural", desc:"500ml, feito na hora.", preco:9.9, grupos:["suco"] }
+    {"id":"pipi-simples","cat":"hamburguer","nome":"Pipi Simples","desc":"Pão, hambúrguer 140g, queijo cheddar, molho e salada.","preco":14,"foto":"img/pipi-simples.jpg","grupos":["molho","adicionais"]},
+    {"id":"pipi-simples-egg","cat":"hamburguer","nome":"Pipi Simples Egg","desc":"Pão, hambúrguer 140g, queijo cheddar, ovo, molho e salada.","preco":17,"grupos":["molho","adicionais"]},
+    {"id":"pipi-bacon","cat":"hamburguer","nome":"Pipi Bacon","desc":"Pão, hambúrguer 140g, queijo cheddar, bacon, molho e salada.","preco":17,"foto":"img/pipi-bacon.jpg","grupos":["molho","adicionais"]},
+    {"id":"pipi-calabresa","cat":"hamburguer","nome":"Pipi Calabresa","desc":"Pão, hambúrguer 140g, queijo cheddar, calabresa, molho e salada.","preco":17,"grupos":["molho","adicionais"]},
+    {"id":"pipi-egg-bacon","cat":"hamburguer","nome":"Pipi Egg Bacon","desc":"Pão, hambúrguer 140g, queijo cheddar, bacon, ovo, molho e salada.","preco":19,"grupos":["molho","adicionais"]},
+    {"id":"pipi-especial","cat":"hamburguer","nome":"Pipi Especial","desc":"Pão, hambúrguer 140g, queijo cheddar, bacon, ovo, calabresa, presunto, molho e salada.","preco":23,"foto":"img/pipi-especial.jpg","grupos":["molho","adicionais"]},
+    {"id":"pipi-duplo","cat":"hamburguer","nome":"Pipi Duplo","desc":"Pão, 2 hambúrgueres 140g, 2 queijos cheddar, bacon, 2 ovos, calabresa, presunto, molho e salada.","preco":34,"foto":"img/pipi-duplo.jpg","grupos":["molho","adicionais"]},
+    {"id":"pipi-burguer","cat":"hamburguer","nome":"Pipi Burguer","desc":"Pão, hambúrguer de 100g, mussarela, molho e salada.","preco":12,"grupos":["molho","adicionais"]},
+    {"id":"pipi-burguer-ovo","cat":"hamburguer","nome":"Pipi Burguer Ovo","desc":"Pão, hambúrguer de 100g, mussarela, ovo, molho e salada.","preco":14,"grupos":["molho","adicionais"]},
+    {"id":"pipi-kids","cat":"hamburguer","nome":"Pipi Kids","desc":"Pão, hambúrguer de 100g e queijo mussarela.","preco":10,"grupos":["adicionais"]},
+    {"id":"hot-dog-tradicional","cat":"hot-dog","nome":"Hot Dog Tradicional","desc":"Pão, salsicha, carne moída, vinagrete, milho, batata palha, queijo ralado e ketchup.","preco":12},
+    {"id":"hot-dog-costela","cat":"hot-dog","nome":"Hot Dog Costela","desc":"Pão, salsicha, costela desfiada, vinagrete, batata palha, queijo ralado e ketchup.","preco":13},
+    {"id":"hot-dog-matuto","cat":"hot-dog","nome":"Hot Dog Matuto","desc":"Pão, carne seca, queijo coalho, vinagrete, batata palha e barbecue.","preco":15},
+    {"id":"baguete","cat":"baguete","nome":"Baguete","desc":"Cupim, frango ou carne de sol. Pão, mussarela, molho e salada.","preco":15,"foto":"img/baguete.jpg","grupos":["baguete_carne","baguete_molho"]},
+    {"id":"pipi-exclusivo","cat":"novidades","nome":"Pipi Exclusivo","desc":"Pão, 120g de carne acebolada (filé, alcatra, frango ou coração de galinha), mussarela, molho e salada.","preco":26,"destaque":"Novidade","grupos":["exclusivo_carne","molho"]},
+    {"id":"pipi-tropical","cat":"novidades","nome":"Pipi Tropical","desc":"Pão, hambúrguer 140g, abacaxi caramelizado, queijo coalho, bacon, molho e salada.","preco":25,"destaque":"Novidade","grupos":["molho","adicionais"]},
+    {"id":"porcao-de-batata","cat":"batatas","nome":"Porção de Batata","desc":"Porção de batata frita.","preco":12},
+    {"id":"batata-cheddar-e-bacon","cat":"batatas","nome":"Batata Cheddar e Bacon","desc":"Batata frita com cheddar e bacon.","preco":16},
+    {"id":"batata-p","cat":"batatas","nome":"Batata P","desc":"Porção pequena de batata frita.","preco":7},
+    {"id":"file-com-fritas","cat":"petiscos","nome":"Filé com Fritas","desc":"Acompanha arroz e vinagrete.","preco":50},
+    {"id":"picanha-na-chapa","cat":"petiscos","nome":"Picanha na Chapa","desc":"Acompanha arroz e vinagrete.","preco":50,"grupos":["picanha_acomp"]},
+    {"id":"carne-de-sol-na-chapa","cat":"petiscos","nome":"Carne de Sol na Chapa","desc":"Acompanha queijo coalho, macaxeira, arroz e vinagrete.","preco":50},
+    {"id":"porcao-de-coxinha","cat":"petiscos","nome":"Porção de Coxinha","desc":"10 unidades.","preco":14},
+    {"id":"cuscuz-carne-seca-com-queijo","cat":"cuscuz","nome":"Cuscuz Carne Seca com Queijo","desc":"Acompanha vinagrete. Só de quarta a sexta.","preco":12,"grupos":["cuscuz_ovo"]},
+    {"id":"cuscuz-frango-com-queijo","cat":"cuscuz","nome":"Cuscuz Frango com Queijo","desc":"Acompanha vinagrete. Só de quarta a sexta.","preco":12,"grupos":["cuscuz_ovo"]},
+    {"id":"combo-pipi-bacon","cat":"combos","nome":"Combo Pipi Bacon","desc":"1 Pipi Bacon + 1 batata P + 1 guaraná lata.","preco":26},
+    {"id":"combo-em-dose-dupla","cat":"combos","nome":"Combo em Dose Dupla","desc":"2 Pipi Burguer + 1 batata + 1 guaraná de 1L. Só de quarta a sexta.","preco":42},
+    {"id":"combo-pipi-kids","cat":"combos","nome":"Combo Pipi Kids","desc":"1 Pipi Kids + 1 batata P + 1 juninho guaraná. Só de quarta a sexta.","preco":17},
+    {"id":"refrigerante-1l","cat":"bebidas","nome":"Refrigerante de 1L","desc":"Coca-Cola custa R$ 2,00 a mais. Diga o sabor nas observações.","preco":10,"grupos":["coca"]},
+    {"id":"refrigerante-2l","cat":"bebidas","nome":"Refrigerante de 2L","desc":"Diga o sabor nas observações.","preco":18},
+    {"id":"refrigerante-lata","cat":"bebidas","nome":"Refrigerante Lata","desc":"Diga o sabor nas observações.","preco":6},
+    {"id":"h2o-limao-e-limoneto","cat":"bebidas","nome":"H2O Limão e Limoneto","desc":"","preco":7},
+    {"id":"agua-sem-gas","cat":"bebidas","nome":"Água sem Gás","desc":"","preco":3},
+    {"id":"agua-com-gas","cat":"bebidas","nome":"Água com Gás","desc":"","preco":4},
+    {"id":"suco","cat":"bebidas","nome":"Suco","desc":"R$ 6,00 sem leite e R$ 7,00 com leite.","preco":6,"grupos":["suco_sabor","suco_leite"]}
   ]
 };
   return { loja:{ nome:LOJA.nome, whatsapp:LOJA.whatsapp, endereco:LOJA.endereco, horarios:LOJA.horarios, retiradaTempo:LOJA.retiradaTempo, entrega:LOJA.entrega, pagamentos:LOJA.pagamentos, mesas:12 },
@@ -542,8 +570,9 @@ function semear(forcar){
   const RUAS=["Rua do Comércio","Av. Rio Branco","Rua São José","Rua Diomedes Gomes Lopes","Rua Projetada"];
   const OBS=["","","","","Sem cebola","Ponto bem passado","Molho à parte"];
   const prods=produtos(), garcons=["joao","bia"];
-  const pesos=[["classico",5],["bacon",4],["smash",4],["monstro",2],["c1",3],["c2",2],["fritas",4],["fritas-cb",3],["refri",6],["suco",2]];
-  const sorteiaProd=()=>{ let t=pesos.reduce((s,x)=>s+x[1],0)*Math.random(); for(const [id,w] of pesos){ if((t-=w)<=0) return prods.find(p=>p.id===id);} return prods[0]; };
+  const pesoCat={"hamburguer":5,"novidades":2,"hot-dog":2,"baguete":2,"batatas":3,"petiscos":1,"cuscuz":1,"combos":3,"bebidas":4};
+  const peso=p=>pesoCat[p.cat]||1;
+  const sorteiaProd=()=>{ let t=prods.reduce((s,p)=>s+peso(p),0)*Math.random(); for(const p of prods){ if((t-=peso(p))<=0) return p; } return prods[0]; };
   const pedidosAntigos = forcar ? [] : DB.pedidos().filter(p=>!p.exemplo);
   const novos=[]; let num=0;
   const agora=new Date();
@@ -557,7 +586,7 @@ function semear(forcar){
       const r=Math.random(), tipo = r<.36?"entrega":r<.55?"retirada":r<.9?"mesa":"balcao";
       const itens=[]; const n=1+Math.floor(Math.random()*3);
       for(let j=0;j<n;j++){ const p=sorteiaProd(); const ex=itens.find(i=>i.id===p.id); if(ex) ex.qtd++; else itens.push({id:p.id,nome:p.nome,qtd:1,preco:p.preco}); }
-      if(Math.random()<.5){ const ref=prods.find(p=>p.id==="refri"); itens.push({id:"refri",nome:ref.nome,qtd:1+Math.floor(Math.random()*2),preco:ref.preco}); }
+      if(Math.random()<.5){ const ref=prods.find(p=>p.id==="refrigerante-lata")||prods[0]; itens.push({id:ref.id,nome:ref.nome,qtd:1+Math.floor(Math.random()*2),preco:ref.preco}); }
       const sub=itens.reduce((s,i)=>s+i.qtd*i.preco,0), taxa=tipo==="entrega"?6:0;
       const pr=Math.random(), pag = pr<.45?"Pix":pr<.7?"Cartão de crédito":pr<.9?"Cartão de débito":"Dinheiro";
       const aceito=new Date(t.getTime()+(1+Math.random()*3)*60000), pronto=new Date(aceito.getTime()+(11+Math.random()*16)*60000);
@@ -1260,7 +1289,7 @@ function vImportar(c){
       <p class="muted" style="margin:0;font-size:12.5px">Colunas: <b>categoria, nome, descricao, preco, etiqueta, opcoes, disponivel, foto</b>. Em “opcoes” escreva os grupos separados por barra vertical (ex.: <b>ponto | turbinar | molho</b>). Preço aceita 26,90 ou R$ 26,90.</p>
     </section>
     <section class="card stack"><h3>2 · Fotos <span class="muted" style="font-weight:500">(opcional)</span></h3>
-      <p class="sub" style="margin:0">Escolha várias fotos de uma vez. Cada foto é ligada ao produto pelo nome do arquivo (ex.: <b>bacon-lovers.jpg</b> → Bacon Lovers). As que não casarem, você escolhe na lista.</p>
+      <p class="sub" style="margin:0">Escolha várias fotos de uma vez. Cada foto é ligada ao produto pelo nome do arquivo (ex.: <b>pipi-bacon.jpg</b> → Pipi Bacon). As que não casarem, você escolhe na lista.</p>
       <label class="b w" for="impFotos">📷 Escolher fotos (várias de uma vez)</label><input type="file" id="impFotos" accept="image/*" multiple hidden>
       ${I.lendo?`<p class="muted" style="margin:0" id="impLendo">Preparando fotos…</p>`:""}
       ${fotosHTML}
