@@ -279,6 +279,7 @@ dialog::backdrop{background:rgba(0,0,0,.65)}
       <label class="f sp">Papel<select class="i" id="papel"><option value="58">58 mm</option><option value="80">80 mm</option><option value="a4">Folha A4 (impressora comum)</option></select></label>
       <label class="f sp">Vias<select class="i" id="vias"><option value="1">1 via</option><option value="2">2 vias</option></select></label>
     </div>
+    <label class="f" id="rawbtBox" hidden>Formato para o RawBT<select class="i" id="rawbtFmt"><option value="escpos">Comandos da impressora (padrão)</option><option value="texto">Texto simples (use se sair errado ou nada)</option></select></label>
     <div class="st" id="impStatus"></div>
     <div class="row">
       <button class="b sp" type="button" id="btnConectar">🔗 Conectar</button>
@@ -666,17 +667,20 @@ function cupomConta(m,ped,cols){
   sep(); add("Nao e documento fiscal",{center:1}); add("Obrigado pela preferencia!",{center:1}); return L;
 }
 function detalhes(it,cols,add,forte){ (it.opcoes||[]).forEach(o=>quebrar("  + "+o,cols).forEach(t=>add(t,forte?{bold:1}:{}))); if(it.obs) quebrar("  OBS: "+it.obs,cols).forEach(t=>add(t,{bold:1})); }
-function escpos(linhas,cols){
+function escpos(linhas,cols,cortar){
   const b=[], push=(...x)=>b.push(...x);
   push(0x1B,0x40);
   for(const l of linhas){ push(0x1B,0x61,l.center?1:0, 0x1B,0x45,l.bold||l.big?1:0, 0x1D,0x21,l.big?0x01:0x00); for(const ch of (l.big?l.t.slice(0,cols):l.t)) push(ch.charCodeAt(0)); push(0x0A); }
-  push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x61,0, 0x0A,0x0A,0x0A,0x0A, 0x1D,0x56,0x42,0x00);
+  push(0x1D,0x21,0,0x1B,0x45,0,0x1B,0x61,0, 0x0A,0x0A,0x0A,0x0A);
+  if(cortar) push(0x1D,0x56,0x42,0x00);
   return b;
 }
 const htmlCupom = ls => ls.map(l=>`<div class="${[l.bold&&"bold",l.big&&"big",l.center&&"center"].filter(Boolean).join(" ")}">${esc(l.t)||"&nbsp;"}</div>`).join("");
 
 const pref=(k,v)=>{ try{ if(v===undefined) return localStorage.getItem("painel-"+k); localStorage.setItem("painel-"+k,v); }catch(e){ return null; } };
 const BLE_SERVICES=["000018f0-0000-1000-8000-00805f9b34fb","e7810a71-73ae-499d-8c15-faa9aef0c3f2","49535343-fe7d-4ae5-8fa9-9fafd205e455","0000ff00-0000-1000-8000-00805f9b34fb","0000fee7-0000-1000-8000-00805f9b34fb","0000ae30-0000-1000-8000-00805f9b34fb","0000ffe0-0000-1000-8000-00805f9b34fb"];
+const RAWBT_FIM = "#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;";
+const navegar = u => { if(window.__navHook) window.__navHook(u); else location.href = u; };
 const Imp = {
   metodo:pref("metodo")||"tela", papel:pref("papel")||"58", vias:Number(pref("vias")||1), ble:null, serial:null,
   get cols(){ return this.papel==="58"?32:this.papel==="a4"?40:48; },
@@ -701,16 +705,20 @@ const Imp = {
     if(this.metodo==="ble"){ if(!this.conectado()) await this.conectar(); const c=this.ble.char, comResp=c.properties.write, tam=comResp?180:20;
       for(let i=0;i<bytes.length;i+=tam){ const parte=bytes.slice(i,i+tam); if(comResp) await c.writeValueWithResponse(parte); else { await c.writeValueWithoutResponse(parte); await new Promise(r=>setTimeout(r,12)); } } }
     else if(this.metodo==="serial"){ if(!this.serial) await this.conectar(); const w=this.serial.writable.getWriter(); await w.write(bytes); w.releaseLock(); }
-    else if(this.metodo==="rawbt"){ let bin=""; bytes.forEach(x=>bin+=String.fromCharCode(x)); location.href="intent:base64,"+btoa(bin)+"#Intent;scheme=rawbt;package=ru.a402d.rawbtprinter;end;"; }
+    else if(this.metodo==="rawbt"){ let bin=""; bytes.forEach(x=>bin+=String.fromCharCode(x)); navegar("intent:base64,"+btoa(bin)+RAWBT_FIM); }
   },
   async imprimir(conjuntos,msg){ // conjuntos = array de arrays de linhas (cada um é uma via)
     if(this.metodo==="tela"){ mostrarCupom(conjuntos,msg); return; }
     if(this.metodo==="navegador"){ const el=$("#cupom"); el.className=this.papel==="80"?"w80":this.papel==="a4"?"a4":""; document.getElementById("pageStyle").textContent = this.papel==="a4" ? "@page{size:A4;margin:12mm}" : `@page{size:${this.papel}mm auto;margin:0}`; el.innerHTML=conjuntos.map(htmlCupom).join('<div style="page-break-after:always"></div>'); window.print(); return; }
-    await this.enviar(conjuntos.flatMap(l=>escpos(l,this.cols)));
+    if(this.metodo==="rawbt" && (pref("rawbtFmt")||"escpos")==="texto"){
+      const txt=conjuntos.map(ls=>ls.map(l=>l.t).join("\n")+"\n\n\n\n").join("");
+      navegar("intent:"+encodeURI(txt).replace(/#/g,"%23").replace(/;/g,"%3B")+RAWBT_FIM); return;
+    }
+    await this.enviar(conjuntos.flatMap(l=>escpos(l,this.cols,this.papel!=="58")));
   }
 };
 async function imprimir(conjuntos,okMsg){
-  try{ await Imp.imprimir(conjuntos,okMsg); if(Imp.metodo!=="tela") toast("Enviado para a impressora"); }
+  try{ await Imp.imprimir(conjuntos,okMsg); if(Imp.metodo==="rawbt") toast("Enviado ao RawBT. Se não imprimir, confira o RawBT (impressora escolhida e página de teste)."); else if(Imp.metodo!=="tela") toast("Enviado para a impressora"); }
   catch(e){ mostrarCupom(conjuntos,"A impressora não pôde ser usada daqui (no link de demonstração o Bluetooth é bloqueado). Este é o cupom que sairia nela."); }
 }
 const imprimirPedido = p => imprimir((Imp.vias===2?["COZINHA",p.tipo==="entrega"?"ENTREGADOR":"BALCAO"]:[null]).map(v=>cupomPedido(p,Imp.cols,v)),"Assim o pedido sai na impressora da loja.");
@@ -724,7 +732,7 @@ function mostrarCupom(conjuntos,msg){
 $("#btnCupomOk").addEventListener("click",()=>$("#dlgCupom").close());
 const HINTS={tela:"Para demonstrar: o cupom aparece na tela igual ao papel. Na loja, troque para Bluetooth direto ou App RawBT.",
   ble:"Abra no Google Chrome do Android, ligue o Bluetooth e toque em Conectar.",
-  rawbt:"Instale o app gratuito RawBT na Play Store e pareie a impressora nele uma vez.",
+  rawbt:"1) Instale o RawBT e escolha a impressora Bluetooth nele. 2) No próprio RawBT, imprima a página de teste dele. 3) Abra este sistema no Chrome e toque em Imprimir teste. Se sair errado ou nada, troque o formato abaixo para Texto simples.",
   serial:"Pareie a impressora no Bluetooth do computador, abra no Chrome e toque em Conectar.",
   navegador:"Impressora comum (como a Brother L2350) ou térmica com driver no computador. Escolha Folha A4 em Papel. Para imprimir sem abrir a janela, deixe a impressora como padrão e abra o Chrome por um atalho com --kiosk-printing."};
 function impStatus(){
@@ -732,6 +740,7 @@ function impStatus(){
   $("#impStatus").textContent = Imp.metodo==="tela"?"Demonstração: o cupom aparece na tela.":Imp.metodo==="ble"?(ok?`Conectada: ${Imp.ble.device.name||"impressora"}`:"Nenhuma impressora conectada."):Imp.metodo==="serial"?(ok?"Conectada pelo computador.":"Nenhuma porta conectada."):Imp.metodo==="rawbt"?"O app RawBT cuida da conexão.":"Usará a impressora padrão do computador.";
   $("#impStatus").className="st "+(ok?"ok":"");
   $("#btnConectar").hidden=!(Imp.metodo==="ble"||Imp.metodo==="serial");
+  $("#rawbtBox").hidden=Imp.metodo!=="rawbt";
   $("#metodoHint").textContent=HINTS[Imp.metodo];
   document.querySelectorAll(".pill[data-act=imp]").forEach(p=>p.classList.toggle("ok",ok));
 }
@@ -739,6 +748,8 @@ $("#metodo").value=Imp.metodo; $("#papel").value=Imp.papel; $("#vias").value=Str
 $("#metodo").addEventListener("change",e=>{ Imp.metodo=e.target.value; pref("metodo",Imp.metodo); impStatus(); });
 $("#papel").addEventListener("change",e=>{ Imp.papel=e.target.value; pref("papel",Imp.papel); });
 $("#vias").addEventListener("change",e=>{ Imp.vias=Number(e.target.value); pref("vias",String(Imp.vias)); });
+$("#rawbtFmt").value=pref("rawbtFmt")||"escpos";
+$("#rawbtFmt").addEventListener("change",e=>pref("rawbtFmt",e.target.value));
 $("#btnImpOk").addEventListener("click",()=>$("#dlgImp").close());
 $("#btnConectar").addEventListener("click",async()=>{ try{ await Imp.conectar(); toast("Impressora conectada"); }catch(e){ if(e.name!=="NotFoundError"){ $("#impStatus").textContent=e.message; $("#impStatus").className="st err"; } } });
 $("#btnTeste").addEventListener("click",()=>{ $("#dlgImp").close(); imprimir([cupomPedido({numero:0,criadoEm:new Date().toISOString(),tipo:"balcao",cliente:"Teste de impressão",itens:[{nome:"Pipi Clássico",qtd:1,preco:26.9}],obs:"Se você está lendo isto, a impressora funciona!",subtotal:26.9,taxa:0,total:26.9,pagamento:"Pix"},Imp.cols)],"Teste de impressão."); });
