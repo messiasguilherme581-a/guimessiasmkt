@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Onboarding · Casa do Suplemento · Novo Traço</title>
+<style>
+:root { --accent:#E8641B; --accent-soft:#FCE9DC; --dark:#141210; --ink:#1B1A18; --muted:#6F6A62; --line:#E3DED6; --bg:#FAF8F5; --ok:#3E7C59; --err:#B3261E; }
+* { box-sizing:border-box; margin:0; padding:0; }
+html { -webkit-text-size-adjust:100%; }
+body { font-family:'Inter','Segoe UI',Roboto,'Helvetica Neue',Arial,sans-serif; background:var(--bg); color:var(--ink); line-height:1.5; font-size:16px; min-height:100vh; }
+.top { position:sticky; top:0; z-index:10; background:var(--dark); color:#F6F2EC; }
+.top .row { max-width:680px; margin:0 auto; padding:12px 18px; display:flex; align-items:center; justify-content:space-between; gap:12px; }
+.brand { display:flex; align-items:center; gap:10px; font-size:12px; letter-spacing:.18em; font-weight:700; }
+.brand .mark { width:26px; height:26px; border-radius:7px; background:var(--accent); color:#fff; display:flex; align-items:center; justify-content:center; font-weight:800; font-size:14px; letter-spacing:0; }
+.brand small { font-weight:400; opacity:.6; letter-spacing:.14em; }
+.step-label { font-size:12px; opacity:.7; white-space:nowrap; }
+@media (max-width:440px) { .brand small { display:none; } }
+.prog { height:3px; background:rgba(255,255,255,.14); }
+.prog > div { height:100%; width:0; background:var(--accent); transition:width .3s ease; }
+main { max-width:680px; margin:0 auto; padding:22px 18px 110px; }
+h1 { font-size:30px; line-height:1.12; letter-spacing:-.02em; font-weight:800; }
+h2 { font-size:22px; line-height:1.2; letter-spacing:-.01em; font-weight:750; }
+.kicker { font-size:11px; letter-spacing:.18em; font-weight:700; color:var(--accent); margin-bottom:8px; }
+.lead { color:#4A4640; margin-top:10px; }
+.card { background:#fff; border:1px solid var(--line); border-radius:14px; padding:18px; margin-top:16px; }
+.hero { background:var(--dark); color:#F6F2EC; border-radius:16px; padding:26px 22px; }
+.hero .lead { color:rgba(246,242,236,.8); }
+.hero .kicker { color:#F4A877; }
+ul.tips { list-style:none; margin-top:14px; }
+ul.tips li { padding:9px 0 9px 26px; position:relative; border-top:1px solid var(--line); font-size:15px; color:#2E2B27; }
+ul.tips li:first-child { border-top:0; }
+ul.tips li::before { content:''; position:absolute; left:3px; top:16px; width:9px; height:9px; border-radius:50%; background:var(--accent); }
+.q { margin-top:22px; }
+.q > label.t, .q > .t { display:block; font-weight:650; font-size:15.5px; line-height:1.35; }
+.req { color:var(--accent); margin-left:3px; }
+.help { font-size:13.5px; color:var(--muted); margin-top:3px; }
+input[type=text], input[type=tel], input[type=email], textarea { width:100%; margin-top:8px; padding:13px 14px; font:inherit; font-size:16px; border:1.5px solid #D8D2C8; border-radius:11px; background:#fff; color:var(--ink); }
+textarea { min-height:92px; resize:vertical; }
+input:focus, textarea:focus { outline:none; border-color:var(--accent); box-shadow:0 0 0 3px rgba(232,100,27,.16); }
+.money { position:relative; }
+.money span { position:absolute; left:14px; top:calc(50% + 4px); transform:translateY(-50%); color:var(--muted); font-weight:600; }
+.money input { padding-left:44px; }
+.chips { display:flex; flex-wrap:wrap; gap:8px; margin-top:9px; }
+.chip { position:relative; }
+.chip input { position:absolute; opacity:0; inset:0; width:100%; height:100%; cursor:pointer; margin:0; }
+.chip span { display:inline-block; padding:10px 15px; border:1.5px solid #D8D2C8; border-radius:999px; background:#fff; font-size:15px; line-height:1.25; }
+.chip input:checked + span { background:var(--accent-soft); border-color:var(--accent); color:#8A3A0C; font-weight:650; }
+.chip input:focus-visible + span { box-shadow:0 0 0 3px rgba(232,100,27,.28); }
+.scale { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; margin-top:9px; }
+.scale .chip span { display:block; text-align:center; padding:11px 0; border-radius:11px; font-weight:650; }
+.scale-ends { display:flex; justify-content:space-between; font-size:12.5px; color:var(--muted); margin-top:5px; }
+.check { display:flex; gap:12px; align-items:flex-start; margin-top:22px; padding:14px; border:1.5px solid #D8D2C8; border-radius:12px; background:#fff; cursor:pointer; }
+.check input { width:22px; height:22px; margin-top:2px; accent-color:var(--accent); flex:none; }
+.check span { font-size:15px; }
+.hidden { display:none !important; }
+.q.err > .t { color:var(--err); }
+.q.err input[type=text], .q.err input[type=tel], .q.err input[type=email], .q.err textarea { border-color:var(--err); }
+.q.err .chip span { border-color:#E7A9A5; }
+.msg-err { color:var(--err); font-size:13.5px; margin-top:6px; font-weight:600; }
+.nav { position:fixed; left:0; right:0; bottom:0; z-index:9; background:rgba(250,248,245,.96); backdrop-filter:blur(6px); border-top:1px solid var(--line); }
+.nav .row { max-width:680px; margin:0 auto; padding:12px 18px calc(12px + env(safe-area-inset-bottom)); display:flex; gap:10px; }
+.btn { appearance:none; border:0; font:inherit; font-weight:700; font-size:16px; padding:14px 20px; border-radius:12px; cursor:pointer; }
+.btn.primary { background:var(--accent); color:#fff; flex:1; }
+.btn.ghost { background:#fff; color:var(--ink); border:1.5px solid #D8D2C8; }
+.btn.dark { background:var(--dark); color:#fff; }
+.btn.wide { width:100%; margin-top:10px; }
+.btn:active { transform:translateY(1px); }
+.sum { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-top:16px; }
+.sum div { background:#fff; border:1px solid var(--line); border-radius:12px; padding:12px; text-align:center; }
+.sum b { display:block; font-size:24px; font-weight:800; letter-spacing:-.02em; color:var(--accent); }
+.sum span { font-size:12.5px; color:var(--muted); }
+.warn { margin-top:16px; padding:13px 15px; border-radius:12px; background:var(--accent-soft); border-left:4px solid var(--accent); font-size:14.5px; color:#5A2A0C; }
+.pend { margin-top:14px; font-size:14.5px; }
+.pend a { color:var(--accent); font-weight:650; cursor:pointer; text-decoration:underline; }
+pre.out { margin-top:14px; max-height:260px; overflow:auto; background:#fff; border:1px solid var(--line); border-radius:12px; padding:14px; font:13px/1.5 ui-monospace,Menlo,Consolas,monospace; white-space:pre-wrap; word-break:break-word; color:#2E2B27; }
+.toast { position:fixed; left:50%; bottom:92px; transform:translateX(-50%); background:var(--dark); color:#fff; padding:12px 18px; border-radius:12px; font-size:14.5px; z-index:20; max-width:90vw; text-align:center; box-shadow:0 8px 24px rgba(0,0,0,.25); }
+.link { color:var(--muted); font-size:13.5px; text-decoration:underline; cursor:pointer; background:none; border:0; font-family:inherit; margin-top:14px; }
+</style>
+</head>
+<body>
+<header class="top">
+  <div class="row"><div class="brand"><span class="mark">N</span><span>NOVO TRAÇO <small>· CASA DO SUPLEMENTO</small></span></div><div class="step-label" id="stepLabel"></div></div>
+  <div class="prog"><div id="bar"></div></div>
+</header>
+<main id="app"></main>
+<div class="nav" id="nav"><div class="row" id="navRow"></div></div>
+<div class="toast hidden" id="toast"></div>
+
+<script>
+// Opcional: coloque aqui o número do WhatsApp da Novo Traço (formato 5587999999999) para o envio já abrir direto na conversa.
+// Deixando vazio, o WhatsApp abre e a pessoa escolhe o contato.
+var WHATSAPP = "";
+var KEY = "nt_casa_suplemento_onboarding_v1";
+
+var SECTIONS = [
+{ t:"Você e a loja", d:"Para sabermos com quem falar e confirmar os dados do contrato.", q:[
+  { id:"resp_nome", type:"text", label:"Seu nome completo", req:true, ph:"Quem responde pela loja" },
+  { id:"resp_whats", type:"tel", label:"Seu WhatsApp pessoal", req:true, ph:"(87) 9 0000-0000" },
+  { id:"whats_leads", type:"tel", label:"WhatsApp que vai receber os clientes dos anúncios", help:"Pode ser o mesmo. É o número que abre quando alguém toca no anúncio.", ph:"(87) 9 0000-0000" },
+  { id:"email", type:"email", label:"E-mail comercial" },
+  { id:"dados_ok", type:"choice", label:"Os dados do contrato (razão social, CNPJ e endereço) estão corretos?", opts:["Sim, estão certos","Preciso corrigir alguma coisa"] },
+  { id:"dados_corrigir", type:"long", label:"O que precisa ser corrigido?", showIf:{ id:"dados_ok", eq:"Preciso corrigir alguma coisa" } },
+  { id:"horario", type:"text", label:"Horário de funcionamento atual", help:"Na bio está: Seg a Sex 8h às 19h e Sáb 8h às 14h. Mudou alguma coisa?" },
+  { id:"equipe", type:"text", label:"Quantas pessoas trabalham na loja, contando com você?", ph:"Ex.: 3" },
+  { id:"canais", type:"multi", label:"Onde a loja vende hoje, além do balcão?", opts:["Instagram","WhatsApp","Facebook","TikTok","Google (Meu Negócio)","Mercado Livre / Shopee","Site ou loja virtual","Só no balcão"] }
+]},
+{ t:"Resultados do primeiro ciclo", d:"Esses números são a nossa base para medir a evolução e comprovar resultado (Cláusula 5ª do contrato). Pode ser aproximado. Se não souber, escreva “não sei”.", q:[
+  { id:"fat_antes", type:"money", label:"Faturamento médio por mês ANTES de setembro", help:"Antes de começarmos a trabalhar juntos." },
+  { id:"fat_set", type:"money", label:"Faturamento de setembro" },
+  { id:"fat_out", type:"money", label:"Faturamento de outubro" },
+  { id:"fat_nov", type:"money", label:"Faturamento de novembro" },
+  { id:"pedidos", type:"text", label:"Quantas vendas (pedidos) a loja faz por mês, em média?", ph:"Ex.: 180" },
+  { id:"ticket", type:"money", label:"Valor médio de cada venda (ticket médio)" },
+  { id:"bf", type:"long", label:"Black Friday: quanto vendeu, quantos pedidos e quanto veio do Instagram ou do WhatsApp?" },
+  { id:"conversas", type:"text", label:"Quantas conversas novas chegam por mês no WhatsApp vindas do Instagram ou dos anúncios?", ph:"Ex.: 60" },
+  { id:"conv_venda", type:"choice", label:"De cada 10 conversas, quantas viram venda?", opts:["0 a 2","3 a 4","5 a 6","7 a 8","9 a 10","Não sei"] },
+  { id:"origem_venda", type:"choice", label:"Você consegue anotar de onde veio cada venda?", opts:["Sim, já anoto","Anotaria se for simples","Não consigo"], help:"Perguntar ao cliente “como nos achou?” já resolve." },
+  { id:"melhor", type:"long", label:"Nesses 3 meses, o que mais trouxe cliente? E o que não funcionou?" }
+]},
+{ t:"Produtos e margem", d:"Serve para decidir o que anunciar primeiro: o que vende e o que deixa mais lucro.", q:[
+  { id:"top_prod", type:"long", label:"Os 10 produtos que mais vendem", help:"Nome, marca e preço de cada um. Pode colar uma lista." },
+  { id:"categorias", type:"multi", label:"Quais categorias a loja vende?", opts:["Whey / proteínas","Creatina","Pré-treino","Aminoácidos / BCAA","Hipercalórico","Termogênico","Vitaminas","Colágeno","Barras e snacks","Pasta de amendoim","Coqueteleiras e acessórios","Roupas fitness"] },
+  { id:"marcas", type:"text", label:"Quais marcas a loja trabalha?" },
+  { id:"margem", type:"long", label:"Margem aproximada por categoria", help:"Ex.: creatina 35%, whey 25%. Não precisa ser exato. Serve para saber onde vale mais anunciar." },
+  { id:"foco_prod", type:"long", label:"Quais produtos você mais quer vender nos próximos 3 meses?" },
+  { id:"encalhe", type:"long", label:"Tem produto parado no estoque ou com validade perto de vencer?" },
+  { id:"falta", type:"text", label:"Algum produto costuma faltar? Em quanto tempo o fornecedor repõe?" },
+  { id:"desconto", type:"text", label:"Qual o desconto máximo que cabe em combos e promoções?", ph:"Ex.: 10%" },
+  { id:"kit", type:"long", label:"Consegue montar um Kit Iniciante? Sugira os produtos e o preço", help:"Ex.: creatina + coqueteleira + whey." },
+  { id:"pagamento", type:"multi", label:"Formas de pagamento aceitas", opts:["Pix","Débito","Crédito à vista","Crédito parcelado","Dinheiro","Crediário / fiado"] },
+  { id:"parcelas", type:"text", label:"Parcela em quantas vezes? Com ou sem juros?" }
+]},
+{ t:"Seus clientes", d:"Para falar com quem realmente compra.", q:[
+  { id:"quem", type:"multi", label:"Quem mais compra na loja?", opts:["Homens de 18 a 29","Mulheres de 18 a 29","Homens de 30 a 45","Mulheres de 30 a 45","Acima de 45","Quem já treina","Iniciantes","Atletas e competidores"] },
+  { id:"objetivo", type:"multi", label:"O que eles buscam?", opts:["Ganhar massa","Emagrecer","Mais energia e desempenho","Saúde e bem-estar","Reposição de vitaminas"] },
+  { id:"recorrentes", type:"choice", label:"Quantos clientes voltam a comprar?", opts:["Quase todos voltam","Cerca de metade","A maioria compra uma vez","Não sei"] },
+  { id:"recompra", type:"text", label:"De quantos em quantos dias o cliente costuma voltar?", help:"Ex.: creatina volta em uns 30 dias, whey em 40." },
+  { id:"cidades", type:"text", label:"De quais cidades e bairros vêm os clientes?" },
+  { id:"origem", type:"multi", label:"Como os clientes chegam até você?", opts:["Passam em frente à loja","Indicação","Instagram","WhatsApp","Academias parceiras","Personal ou nutricionista","Google","Anúncios"] },
+  { id:"registro", type:"choice", label:"Onde você registra as compras dos clientes?", opts:["Sistema ou PDV","Planilha","Caderno","Só no WhatsApp","Não registro"] },
+  { id:"contatos", type:"text", label:"Quantos clientes você tem salvos no WhatsApp?", ph:"Ex.: 800" },
+  { id:"lista_ok", type:"choice", label:"Podemos usar essa lista para lembrete de recompra e ofertas, respeitando quem pedir para sair?", opts:["Sim","Prefiro conversar antes"] }
+]},
+{ t:"Atendimento e entrega", d:"O anúncio só paga quando a conversa vira venda. Aqui a gente vê se o atendimento aguenta.", q:[
+  { id:"quem_atende", type:"choice", label:"Quem responde o WhatsApp hoje?", opts:["Eu mesmo","Um funcionário","Várias pessoas","Ninguém dedicado"] },
+  { id:"tempo_resp", type:"choice", label:"Quanto tempo leva para responder?", opts:["Menos de 5 minutos","5 a 30 minutos","30 minutos a 2 horas","Mais de 2 horas","Depende do dia"] },
+  { id:"fora_horario", type:"choice", label:"E as mensagens fora do horário?", opts:["Respondo no dia seguinte","Tem mensagem automática","Respondo mesmo assim"] },
+  { id:"wapp", type:"choice", label:"Qual WhatsApp a loja usa?", opts:["Business com catálogo","Business sem catálogo","WhatsApp comum"] },
+  { id:"recursos", type:"multi", label:"Quais recursos já estão configurados?", opts:["Mensagem de saudação","Mensagem de ausência","Respostas rápidas","Etiquetas","Lista de transmissão","Nenhum"] },
+  { id:"entrega", type:"long", label:"Como funciona a entrega?", help:"Área atendida, prazo, quem entrega, taxa e frete grátis a partir de quanto." },
+  { id:"entrega_pct", type:"choice", label:"Quanto das vendas é entrega?", opts:["Menos de 20%","20% a 50%","Mais de 50%","Não sei"] },
+  { id:"capacidade", type:"text", label:"Quantos pedidos a mais por dia a loja aguenta sem bagunçar?", ph:"Ex.: 10" },
+  { id:"sistema", type:"text", label:"Usa algum sistema de vendas ou estoque? Qual?" },
+  { id:"nf", type:"choice", label:"Emite nota fiscal nas vendas?", opts:["Sim","Não","Só quando o cliente pede"] }
+]},
+{ t:"Mercado e diferenciais", d:"Para o anúncio dizer por que comprar com você.", q:[
+  { id:"concorrentes", type:"long", label:"Quais são os 3 principais concorrentes?", help:"Lojas da região, e-commerce ou perfis. Se tiver o @, melhor." },
+  { id:"porque", type:"long", label:"Por que o cliente compra de você e não do concorrente?" },
+  { id:"objecao", type:"multi", label:"O que mais trava a venda?", opts:["Preço","Dúvida se o produto é original","Prazo ou valor da entrega","Produto em falta","Não sabe qual produto comprar"] },
+  { id:"original", type:"text", label:"Como você prova que os produtos são originais?", help:"Nota fiscal, lacre, selo ou QR code do fabricante." },
+  { id:"parcerias", type:"long", label:"Tem parceria com academias, personais, nutricionistas ou atletas da região?" },
+  { id:"posicao", type:"choice", label:"Comparando com a concorrência, seu preço é:", opts:["Mais barato","Parecido","Um pouco mais caro, com melhor atendimento"] }
+]},
+{ t:"Anúncios e acessos", d:"Nunca envie senhas por aqui. Pediremos acesso de parceiro, que você libera e pode retirar quando quiser.", q:[
+  { id:"ja_anuncio", type:"choice", label:"Como já anunciou antes?", opts:["Nunca anunciei","Impulsionava pelo app","Já usei o Gerenciador de Anúncios","Já tive agência"] },
+  { id:"resultado_ant", type:"long", label:"Quanto investiu em anúncios, quem pagou e que resultado teve?", help:"Inclui o que foi feito no primeiro ciclo." },
+  { id:"tem", type:"multi", label:"O que a loja já tem?", opts:["Instagram profissional","Página no Facebook ligada ao Instagram","Meta Business Suite","Conta de anúncios","Pixel da Meta","Google Meu Negócio","WhatsApp Business","Não sei"] },
+  { id:"gmn", type:"text", label:"Nome ou link da loja no Google", help:"Como aparece quando você pesquisa “Casa do Suplemento Afogados”." },
+  { id:"email_meta", type:"email", label:"E-mail que administra o Instagram e o Facebook da loja" },
+  { id:"acesso", type:"choice", label:"Pode liberar acesso de parceiro para a Novo Traço?", opts:["Sim","Preciso de ajuda para liberar","Já liberei"] },
+  { id:"ig_quem", type:"text", label:"Quem acessa o Instagram hoje (posta e responde o direct)?" }
+]},
+{ t:"Conteúdo e imagem", d:"Define como vamos gravar e como a loja vai falar.", q:[
+  { id:"rosto", type:"multi", label:"Quem pode aparecer nos vídeos?", opts:["Eu (dono)","Funcionários","Clientes, com autorização","Ninguém"] },
+  { id:"conforto", type:"scale", label:"Quanto você fica à vontade gravando?", lo:"Nada", hi:"Muito" },
+  { id:"dias", type:"multi", label:"Melhores dias para a captação mensal na loja", opts:["Segunda","Terça","Quarta","Quinta","Sexta","Sábado"] },
+  { id:"turno", type:"choice", label:"Melhor turno", opts:["Manhã","Tarde","Tanto faz"] },
+  { id:"material", type:"choice", label:"Já tem fotos e vídeos dos produtos e da loja?", opts:["Sim, bastante","Pouco","Quase nada"] },
+  { id:"marca", type:"choice", label:"Tem a logo em alta qualidade, as cores e as fontes da marca?", opts:["Sim, tudo","Só a logo","Não tenho"] },
+  { id:"tom", type:"multi", label:"Como a loja deve falar?", opts:["Com humor","Direto, de vendedor","Educativo","Motivacional","Descontraído, bem regional"] },
+  { id:"proibido", type:"long", label:"Assuntos, palavras ou piadas que NÃO devem aparecer no perfil" },
+  { id:"refs", type:"long", label:"Perfis que você admira, de qualquer área", help:"E o que você gosta neles." },
+  { id:"fornecedor_regras", type:"text", label:"Alguma marca ou fornecedor exige regras para usar imagem, nome ou preço?" },
+  { id:"depoimentos", type:"choice", label:"Tem prints de elogios e depoimentos de clientes?", opts:["Sim, posso enviar","Posso juntar","Não tenho"] },
+  { id:"aprova", type:"text", label:"Quem aprova os conteúdos antes de postar?" }
+]},
+{ t:"Calendário de ofertas", d:"De dezembro a março. Quanto antes soubermos, melhor o planejamento.", q:[
+  { id:"datas", type:"multi", label:"Quais datas você quer aproveitar?", opts:["Natal","Réveillon","Janeiro, Kit Iniciante","Verão","Carnaval","Dia da Mulher (8/3)","Aniversário da loja"] },
+  { id:"aniv", type:"text", label:"Quando é o aniversário da loja?" },
+  { id:"promo", type:"long", label:"Há promoções já combinadas com fornecedores ou marcas nos próximos meses?" },
+  { id:"brinde", type:"text", label:"Pode dar brinde ou frete grátis para fechar a venda? Qual?" }
+]},
+{ t:"Metas e combinados", d:"Última parte. Aqui a gente alinha o que é sucesso.", q:[
+  { id:"meta_fat", type:"money", label:"Faturamento mensal que você quer alcançar nos próximos 3 meses" },
+  { id:"meta_pedidos", type:"text", label:"Quantos pedidos por mês você quer?", ph:"Ex.: 300" },
+  { id:"sucesso", type:"long", label:"Daqui a 3 meses, o que precisa ter acontecido para você dizer que valeu a pena?" },
+  { id:"verba", type:"choice", label:"A verba de anúncios é de R$ 600 por mês. Pode aumentar se os resultados aparecerem?", opts:["Sim, se tiver resultado","Depende do caixa do mês","Não por enquanto"] },
+  { id:"relatorio", type:"multi", label:"Como prefere receber os resultados?", opts:["Resumo semanal no WhatsApp","PDF mensal","Reunião mensal online","Reunião mensal presencial"] },
+  { id:"reuniao", type:"text", label:"Melhor dia e horário para a reunião mensal" },
+  { id:"vendas_dia5", type:"choice", label:"Consegue passar as vendas do mês anterior até o dia 5, como prevê o contrato?", opts:["Sim","Preciso de ajuda para organizar"] },
+  { id:"interlocutor", type:"text", label:"Quem fala com a Novo Traço no dia a dia?", help:"Se for outra pessoa além de você, inclua o WhatsApp." },
+  { id:"extra", type:"long", label:"Algo mais que precisamos saber?" },
+  { id:"autoriza", type:"check", label:"Autorizo a Novo Traço a usar essas informações para planejar e executar o trabalho da Casa do Suplemento.", req:true }
+]}
+];
+
+var N = SECTIONS.length;      // etapas de perguntas
+var step = 0;                  // 0 = início, 1..N = seções, N+1 = revisão
+var A = {};                    // respostas
+var startedAt = new Date();
+
+try { var saved = JSON.parse(localStorage.getItem(KEY) || "null"); if (saved && saved.a) { A = saved.a; step = 0; } } catch (e) {}
+
+function save() { try { localStorage.setItem(KEY, JSON.stringify({ a: A, t: Date.now() })); } catch (e) {} }
+function esc(s) { return String(s == null ? "" : s).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function $(s, r) { return (r || document).querySelector(s); }
+function $$(s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); }
+function val(id) { var v = A[id]; return Array.isArray(v) ? v : (v == null ? "" : String(v)); }
+function filled(id) { var v = A[id]; return Array.isArray(v) ? v.length > 0 : !!(v && String(v).trim()); }
+
+function visible(q) {
+  if (!q.showIf) return true;
+  var v = A[q.showIf.id];
+  return Array.isArray(v) ? v.indexOf(q.showIf.eq) >= 0 : v === q.showIf.eq;
+}
+
+function fieldHTML(q) {
+  var v = val(q.id), h = "";
+  var tag = '<div class="q' + (visible(q) ? '' : ' hidden') + '" data-q="' + q.id + '">';
+  if (q.type === "check") {
+    return tag + '<label class="check"><input type="checkbox" data-id="' + q.id + '" data-type="check"' + (v ? ' checked' : '') + '><span>' + esc(q.label) + (q.req ? '<b class="req">*</b>' : '') + '</span></label><div class="msg-err hidden">Marque para continuar.</div></div>';
+  }
+  h += tag + '<label class="t" for="f_' + q.id + '">' + esc(q.label) + (q.req ? '<b class="req">*</b>' : '') + '</label>';
+  if (q.help) h += '<div class="help">' + esc(q.help) + '</div>';
+  if (q.type === "text" || q.type === "tel" || q.type === "email") {
+    var it = q.type === "tel" ? ' type="tel" inputmode="tel" autocomplete="tel"' : q.type === "email" ? ' type="email" inputmode="email" autocomplete="email"' : ' type="text"';
+    h += '<input id="f_' + q.id + '"' + it + ' data-id="' + q.id + '" data-type="text" value="' + esc(v) + '" placeholder="' + esc(q.ph || "") + '">';
+  } else if (q.type === "money") {
+    h += '<div class="money"><span>R$</span><input id="f_' + q.id + '" type="text" inputmode="decimal" data-id="' + q.id + '" data-type="text" value="' + esc(v) + '" placeholder="0,00"></div>';
+  } else if (q.type === "long") {
+    h += '<textarea id="f_' + q.id + '" data-id="' + q.id + '" data-type="text">' + esc(v) + '</textarea>';
+  } else if (q.type === "choice") {
+    h += '<div class="chips" role="radiogroup">' + q.opts.map(function (o) {
+      return '<label class="chip"><input type="radio" name="r_' + q.id + '" data-id="' + q.id + '" data-type="choice" value="' + esc(o) + '"' + (v === o ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+    }).join("") + '</div>';
+  } else if (q.type === "multi") {
+    h += '<div class="chips">' + q.opts.map(function (o) {
+      return '<label class="chip"><input type="checkbox" data-id="' + q.id + '" data-type="multi" value="' + esc(o) + '"' + (Array.isArray(v) && v.indexOf(o) >= 0 ? ' checked' : '') + '><span>' + esc(o) + '</span></label>';
+    }).join("") + '</div>';
+  } else if (q.type === "scale") {
+    h += '<div class="scale">' + [1,2,3,4,5].map(function (n) {
+      return '<label class="chip"><input type="radio" name="r_' + q.id + '" data-id="' + q.id + '" data-type="choice" value="' + n + '"' + (String(v) === String(n) ? ' checked' : '') + '><span>' + n + '</span></label>';
+    }).join("") + '</div><div class="scale-ends"><span>' + esc(q.lo) + '</span><span>' + esc(q.hi) + '</span></div>';
+  }
+  return h + '<div class="msg-err hidden">Preencha este campo para continuar.</div></div>';
+}
+
+function progress() {
+  $("#bar").style.width = Math.round(step / (N + 1) * 100) + "%";
+  $("#stepLabel").textContent = step === 0 ? "" : step <= N ? "Etapa " + step + " de " + N : "Revisão final";
+}
+
+function setNav(html) { $("#navRow").innerHTML = html; }
+function go(n) { step = n; render(); window.scrollTo(0, 0); }
+
+function render() {
+  var app = $("#app");
+  progress();
+  if (step === 0) {
+    var hasData = Object.keys(A).length > 0;
+    app.innerHTML =
+      '<div class="hero"><div class="kicker">ONBOARDING · CICLO 2</div><h1>Casa do Suplemento</h1>' +
+      '<p class="lead">Este formulário reúne tudo o que a Novo Traço precisa para planejar o próximo ciclo com os seus números e a sua realidade, sem achismo.</p></div>' +
+      '<div class="card"><h2>Antes de começar</h2><ul class="tips">' +
+      '<li><b>Leva cerca de 20 minutos.</b> São ' + N + ' etapas curtas.</li>' +
+      '<li><b>Tudo salva sozinho</b> neste aparelho. Pode fechar e voltar depois.</li>' +
+      '<li><b>Valores aproximados servem.</b> Se não souber, escreva “não sei” ou deixe em branco: a gente completa juntos.</li>' +
+      '<li><b>Nunca digite senhas.</b> Os acessos serão liberados como parceiro, sem senha.</li>' +
+      '<li>No fim, você envia tudo para o Guilherme pelo WhatsApp com um toque.</li></ul></div>' +
+      (hasData ? '<button class="link" id="reset">Apagar respostas salvas e recomeçar</button>' : '');
+    setNav('<button class="btn primary" id="next">' + (hasData ? 'Continuar de onde parei' : 'Começar') + '</button>');
+    $("#next").onclick = function () { go(1); };
+    var r = $("#reset"); if (r) r.onclick = function () { if (confirm("Apagar todas as respostas salvas neste aparelho?")) { A = {}; save(); render(); } };
+    return;
+  }
+  if (step <= N) {
+    var s = SECTIONS[step - 1];
+    app.innerHTML = '<div class="kicker">ETAPA ' + step + ' DE ' + N + '</div><h2>' + esc(s.t) + '</h2><p class="lead">' + esc(s.d) + '</p>' + s.q.map(fieldHTML).join("");
+    setNav('<button class="btn ghost" id="back">Voltar</button><button class="btn primary" id="next">' + (step === N ? 'Revisar e enviar' : 'Continuar') + '</button>');
+    $("#back").onclick = function () { go(step - 1); };
+    $("#next").onclick = function () { if (validate(step)) go(step + 1); };
+    return;
+  }
+  renderReview();
+}
+
+function validate(n) {
+  var ok = true, first = null;
+  var list = n ? SECTIONS[n - 1].q : [].concat.apply([], SECTIONS.map(function (s) { return s.q; }));
+  list.forEach(function (q) {
+    if (!q.req || !visible(q)) return;
+    var bad = !filled(q.id);
+    var el = $('[data-q="' + q.id + '"]');
+    if (el) { el.classList.toggle("err", bad); $(".msg-err", el).classList.toggle("hidden", !bad); }
+    if (bad) { ok = false; if (!first) first = q; }
+  });
+  if (!ok && first) {
+    var t = $('[data-q="' + first.id + '"]');
+    if (t) t.scrollIntoView({ behavior: "smooth", block: "center" });
+    else { var sec = SECTIONS.findIndex(function (s) { return s.q.indexOf(first) >= 0; }) + 1; go(sec); }
+  }
+  return ok;
+}
+
+function stats() {
+  var total = 0, done = 0, miss = [];
+  SECTIONS.forEach(function (s, i) {
+    s.q.forEach(function (q) {
+      if (!visible(q) || q.type === "check") return;
+      total++;
+      if (filled(q.id)) done++; else miss.push({ sec: i + 1, label: q.label });
+    });
+  });
+  return { total: total, done: done, miss: miss };
+}
+
+function build() {
+  var d = startedAt, pad = function (x) { return String(x).padStart(2, "0"); };
+  var code = "CS-" + Date.now().toString(36).toUpperCase();
+  var out = "*Onboarding · Casa do Suplemento*\nID " + code + "\nEnviado em " + pad(d.getDate()) + "/" + pad(d.getMonth() + 1) + "/" + d.getFullYear() + ", " + pad(new Date().getHours()) + ":" + pad(new Date().getMinutes()) + "\n";
+  SECTIONS.forEach(function (s, i) {
+    var lines = [];
+    s.q.forEach(function (q) {
+      if (!visible(q) || q.type === "check" || !filled(q.id)) return;
+      var v = A[q.id];
+      var txt = Array.isArray(v) ? v.join(", ") : String(v).trim();
+      if (q.type === "money" && !/r\$/i.test(txt)) txt = "R$ " + txt;
+      lines.push("▸ " + q.label + "\n" + txt + "\n");
+    });
+    if (lines.length) out += "\n*" + (i + 1) + ". " + s.t + "*\n" + lines.join("\n");
+  });
+  return out.trim();
+}
+
+function renderReview() {
+  var st = stats(), app = $("#app");
+  var pend = st.miss.length
+    ? '<div class="pend"><b>Ficaram em branco (' + st.miss.length + '):</b> pode enviar assim e completamos juntos, ou <a id="seeMiss">voltar na primeira pendência</a>.</div>'
+    : '<div class="pend"><b>Tudo respondido.</b> Obrigado!</div>';
+  app.innerHTML =
+    '<div class="kicker">REVISÃO FINAL</div><h2>Pronto para enviar</h2><p class="lead">Confira o resumo. Se precisar mudar algo, volte e ajuste.</p>' +
+    '<div class="sum"><div><b>' + st.done + '</b><span>respondidas</span></div><div><b>' + st.miss.length + '</b><span>em branco</span></div><div><b>' + N + '</b><span>etapas</span></div></div>' + pend +
+    fieldHTML(SECTIONS[N - 1].q.filter(function (q) { return q.id === "autoriza"; })[0]) +
+    '<button class="btn primary wide" id="wa">Enviar pelo WhatsApp</button>' +
+    '<button class="btn dark wide" id="copy">Copiar respostas</button>' +
+    '<button class="btn ghost wide" id="dl">Baixar arquivo (.txt)</button>' +
+    '<div class="warn">Seus dados ficam neste aparelho até você enviar. Não coloque senhas no formulário nem na mensagem.</div>' +
+    '<pre class="out" id="prev"></pre>';
+  $("#prev").textContent = build();
+  setNav('<button class="btn ghost" id="back">Voltar às perguntas</button>');
+  $("#back").onclick = function () { go(N); };
+  var sm = $("#seeMiss"); if (sm) sm.onclick = function () { go(st.miss[0].sec); };
+  $("#wa").onclick = sendWA; $("#copy").onclick = function () { if (gate()) copyText(build(), true); }; $("#dl").onclick = function () { if (gate()) download(); };
+}
+
+function gate() {
+  var okReq = ["resp_nome", "resp_whats", "autoriza"].every(filled);
+  if (okReq) return true;
+  if (!filled("resp_nome") || !filled("resp_whats")) { toast("Falta seu nome e WhatsApp na etapa 1."); go(1); validate(1); return false; }
+  validate(N); return false;
+}
+
+function toast(msg) { var t = $("#toast"); t.textContent = msg; t.classList.remove("hidden"); clearTimeout(toast._t); toast._t = setTimeout(function () { t.classList.add("hidden"); }, 3800); }
+
+function copyText(text, say) {
+  var done = function () { if (say) toast("Respostas copiadas. É só colar onde quiser."); };
+  if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(text).then(done, function () { fallbackCopy(text); done(); }); }
+  else { fallbackCopy(text); done(); }
+}
+function fallbackCopy(text) { var t = document.createElement("textarea"); t.value = text; t.style.position = "fixed"; t.style.opacity = "0"; document.body.appendChild(t); t.select(); try { document.execCommand("copy"); } catch (e) {} document.body.removeChild(t); }
+
+function download() {
+  var b = new Blob([build()], { type: "text/plain;charset=utf-8" }), a = document.createElement("a");
+  a.href = URL.createObjectURL(b); a.download = "Onboarding_Casa_do_Suplemento.txt"; document.body.appendChild(a); a.click(); document.body.removeChild(a);
+}
+
+function sendWA() {
+  if (!gate()) return;
+  var text = build(), base = "https://wa.me/" + WHATSAPP + "?text=";
+  if (text.length <= 1600) { window.open(base + encodeURIComponent(text), "_blank"); return; }
+  copyText(text, false);
+  toast("Respostas copiadas. Cole na conversa do WhatsApp e envie.");
+  setTimeout(function () { window.open(base + encodeURIComponent("Oi, Guilherme! Preenchi o formulário da Casa do Suplemento. Vou colar as respostas aqui:"), "_blank"); }, 900);
+}
+
+document.addEventListener("input", function (e) {
+  var el = e.target, id = el.getAttribute && el.getAttribute("data-id"); if (!id) return;
+  var type = el.getAttribute("data-type");
+  if (type === "text") A[id] = el.value;
+  else if (type === "choice") A[id] = el.value;
+  else if (type === "check") A[id] = el.checked ? "Sim" : "";
+  else if (type === "multi") A[id] = $$('input[data-id="' + id + '"]:checked').map(function (x) { return x.value; });
+  save(); applyConditions();
+  var box = el.closest && el.closest(".q"); if (box && box.classList.contains("err")) { box.classList.remove("err"); var m = $(".msg-err", box); if (m) m.classList.add("hidden"); }
+  if (step === N + 1) { var p = $("#prev"); if (p) p.textContent = build(); }
+});
+document.addEventListener("change", function (e) { document.dispatchEvent && e.target.matches && e.target.matches("input[data-id]") && e.target.dispatchEvent(new Event("input", { bubbles: true })); });
+
+function applyConditions() {
+  SECTIONS.forEach(function (s) { s.q.forEach(function (q) { if (!q.showIf) return; var el = $('[data-q="' + q.id + '"]'); if (el) el.classList.toggle("hidden", !visible(q)); }); });
+}
+
+render();
+</script>
+</body>
+</html>
