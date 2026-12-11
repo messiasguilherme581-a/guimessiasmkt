@@ -53,6 +53,22 @@
   $("#contact").innerHTML = items.join("");
   $("#footContact").innerHTML = items.map((i) => i.replace(/<\/?li>/g, "")).join(" · ");
 
+  /* botões que levam ao WhatsApp (data-wa) — sem número, continuam rolando a página */
+  const N = C.nomeMsg || C.nome;
+  const MSG = {
+    apoiar: `Olá! Vim pelo site e quero apoiar a missão de ${N}. Como posso ajudar?`,
+    mantenedor: `Olá! Vim pelo site e quero ser mantenedor da missão de ${N}. Como seguimos?`,
+    orar: `Olá! Vim pelo site e quero orar pela missão de ${N}. Pode me mandar os pedidos de oração?`,
+    ofertar: `Olá! Vim pelo site e quero fazer uma oferta para a missão de ${N}. Pode me passar os dados?`,
+    ofertei: `Olá! Acabei de fazer uma oferta pelo Pix para a missão de ${N}.`,
+  };
+  document.querySelectorAll("[data-wa]").forEach((a) => {
+    const url = wa(MSG[a.dataset.wa] || MSG.apoiar);
+    if (!url) return;
+    a.href = url; a.target = "_blank"; a.rel = "noopener"; a.hidden = false;
+  });
+  if (K.whatsapp) { const w = $(".pend__wa"), n = $(".pend__no"); if (w) w.hidden = false; if (n) n.hidden = true; }
+
   /* valor + mantenedor */
   let valor = C.padrao || 50;
   const amts = [...document.querySelectorAll(".amt[data-v]")];
@@ -64,7 +80,7 @@
   label();
   btn.addEventListener("click", () => {
     const name = $("#pName").value.trim();
-    const msg = `Olá! ${name ? `Meu nome é ${name}. ` : ""}Quero ser mantenedor da missão de ${C.nome}${valor > 0 ? ` com ${brl(valor)} por mês` : ""}. Como seguimos?`;
+    const msg = `Olá! ${name ? `Meu nome é ${name}. ` : ""}Quero ser mantenedor da missão de ${N}${valor > 0 ? ` com ${brl(valor)} por mês` : ""}. Como seguimos?`;
     const url = wa(msg) || (K.email ? `mailto:${K.email}?subject=${encodeURIComponent("Quero ser mantenedor")}&body=${encodeURIComponent(msg)}` : null);
     if (!url) return say("Contato em breve.");
     open(url);

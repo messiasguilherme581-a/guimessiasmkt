@@ -4,6 +4,7 @@ export default {
   slug: "missaoadois",
   dominio: "missaoadois.com.br",
   tema: { ink: "#2B1D14", accent: "#E9A23B", accent2: "#F5C36B", sand: "#F4EBDD", sand2: "#E8D8C0", clay: "#9A4A26", paper: "#FFFAF2", fotoHero: "360px" },
+  nomeMensagem: "Paulo e Ana Meire",
   marca: { nome: "Missão a Dois", sub: "Paulo & Ana Meire", inicial: "M" },
   seo: {
     titulo: "Missão a Dois · Paulo & Ana Meire no Sertão",

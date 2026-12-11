@@ -11,8 +11,8 @@ export default {
     descricao: "Missionário do Projeto Radical Sertão (JUVEP) em Piedade do Ouro, Itapetim/PE. Ore, oferte e caminhe comigo.",
   },
   contato: {
-    whatsapp: "",            // DDI+DDD+número, só dígitos. Ex.: "5547999998888"
-    whatsappExibido: "",
+    whatsapp: "5547991173357",   // DDI+DDD+número, só dígitos
+    whatsappExibido: "(47) 99117-3357",
     email: "luanlucas1875@gmail.com",
     instagram: [],           // sem @
   },

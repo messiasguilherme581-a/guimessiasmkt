@@ -45,7 +45,7 @@ function nav(c) {
   <div class="wrap nav__in">
     <a class="logo" href="#top">${e(c.marca.nome)}<span>${e(c.marca.sub)}</span></a>
     <nav class="nav__links" aria-label="Seções">${links.map(([h, l]) => `<a href="${h}">${e(l)}</a>`).join("")}</nav>
-    <a class="btn btn--y btn--sm" href="#apoiar">Quero apoiar</a>
+    <a class="btn btn--y btn--sm" href="#apoiar" data-wa="apoiar">Quero apoiar</a>
   </div>
 </header>`;
 }
@@ -57,8 +57,8 @@ const hero = (h) => `<section class="hero">
       <h1>${em(h.titulo)}</h1>
       <p class="hero__lead">${e(h.lead)}</p>
       <div class="ctas">
-        <a class="btn btn--y" href="#apoiar">Quero ser mantenedor</a>
-        <a class="btn btn--line" href="#oracao">Quero orar</a>
+        <a class="btn btn--y" href="#apoiar" data-wa="mantenedor">Quero ser mantenedor</a>
+        <a class="btn btn--line" href="#oracao" data-wa="orar">Quero orar</a>
       </div>
     </div>
     <figure class="hero__photo">
@@ -151,10 +151,13 @@ const apoio = (a, nome) => `<section class="sec" id="apoiar">
         <div class="row"><div><span>Pix copia e cola</span><b class="mono" id="pixCodeTxt"></b></div><button class="copy" id="copyCode">Copiar</button></div>
         <details class="bank" id="bank"><summary>Dados bancários</summary><dl id="bankList"></dl></details>
         ${a.dica ? `<p class="pix__tip">${e(a.dica)}</p>` : ""}
+        <a class="btn btn--y btn--block" href="#contact" data-wa="ofertei" hidden>Avisar que ofertei</a>
       </div>
       <div class="card card--pix card--pending" id="pixPending">
-        <p class="card__label">Ofertar via Pix</p>
-        <p>Os dados para oferta estarão aqui em breve. Enquanto isso, fale conosco pelos contatos abaixo.</p>
+        <p class="card__label">Fazer uma oferta</p>
+        <p class="pend__wa" hidden>Me chama no WhatsApp que eu te passo os dados para a oferta, única ou mensal.</p>
+        <p class="pend__no">Os dados para oferta estarão aqui em breve. Enquanto isso, fale conosco pelos contatos abaixo.</p>
+        <a class="btn btn--y btn--block" href="#contact" data-wa="ofertar" hidden>Quero ofertar pelo WhatsApp</a>
       </div>
     </div>
     <ul class="contact" id="contact"></ul>
@@ -176,14 +179,14 @@ const final = (f) => `<section class="final">
     <p class="final__big">${e(f.grande)}</p>
     <blockquote>“${e(f.versiculo)}”</blockquote>
     <p class="ref">${e(f.ref)}</p>
-    <a class="btn btn--y" href="#apoiar">${e(f.cta || "Caminhe conosco")}</a>
+    <a class="btn btn--y" href="#apoiar" data-wa="apoiar">${e(f.cta || "Caminhe conosco")}</a>
   </div>
 </section>`;
 
 export function renderSite(c) {
   // Só o que o navegador precisa em tempo de execução
   const runtime = {
-    slug: c.slug, nome: c.marca.nome, contato: c.contato, pix: c.pix,
+    slug: c.slug, nome: c.marca.nome, nomeMsg: c.nomeMensagem || c.marca.nome, contato: c.contato, pix: c.pix,
     padrao: c.apoio.padrao, supabase: c.supabase, diarioInicial: (c.diario && c.diario.inicial) || [],
   };
   return `${head(c)}

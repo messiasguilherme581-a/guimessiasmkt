@@ -232,3 +232,8 @@ p { margin: 0; text-wrap: pretty; }
 .admin__list .acts { display: flex; gap: 12px; flex: none; }
 
 @media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } * { transition: none !important; } }
+
+/* botões de WhatsApp */
+[hidden] { display: none !important; }
+.card--pending .btn, .card--pix .btn { margin-top: 18px; }
+.card--pending p { color: var(--muted); }
