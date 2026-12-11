@@ -7,13 +7,13 @@ Um único modelo, vários missionários. Cada site é uma pasta em `sites/` com 
 | Luan Lucas | luanlucasmissao.com.br | `sites/luanlucasmissao` |
 | Missão a Dois (Paulo & Ana Meire) | missaoadois.com.br | `sites/missaoadois` |
 
-## Atualização mensal (o missionário faz sozinho, pelo celular)
+## Atualização mensal: aba "Aconteceu em ___" (o missionário faz sozinho, pelo celular)
 
 1. Abrir `https://<domínio>/atualizar`
 2. Digitar a **chave de edição** (fica salva no aparelho)
-3. Mês, título, relato curto, foto (opcional) e link de vídeo do YouTube/Instagram (opcional) → **Publicar no site**
+3. Preencher o informativo do mês: título, "aconteceu no mês" (linha em branco entre parágrafos), **fotos do mês** (várias; a primeira é a capa, ★ troca a capa), vídeo, e em "Versículo, reflexão, gratidão e oração" os demais blocos (um motivo por linha) → **Publicar no site**
 
-O relato aparece na hora na seção "Diário de campo". Dá para editar e apagar. Nada de código, nada de deploy.
+No site, o mês mais recente vira a aba em destaque: chip "Novo · Informativo de ___" no topo, pílula com o nome do mês no menu e a seção "Aconteceu em ___" com abas para os meses anteriores, galeria com zoom, versículo, reflexão e motivos de gratidão/oração. Seções vazias não aparecem.
 
 Por trás: Supabase (projeto `uployotkybhafxhtpxib`). Tabelas `missao_sites` (chave guardada com bcrypt) e `missao_diario`; funções `missao_chave_ok`, `missao_salvar`, `missao_apagar`; bucket `missao-fotos`; edge function `missao-upload`. As chaves **não** ficam no repositório.
 

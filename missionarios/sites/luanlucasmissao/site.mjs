@@ -1,5 +1,7 @@
 // Site de Luan Lucas · https://luanlucasmissao.com.br
 // Campos vazios ("") ficam escondidos. *texto* = destaque em itálico.
+import novembro from "./informativo-2026-11.mjs";
+
 export default {
   slug: "luanlucasmissao",
   dominio: "luanlucasmissao.com.br",
@@ -14,15 +16,19 @@ export default {
     whatsapp: "5547991173357",   // DDI+DDD+número, só dígitos
     whatsappExibido: "(47) 99117-3357",
     email: "luanlucas1875@gmail.com",
-    instagram: [],           // sem @
+    instagram: ["luanlucasmissao"],
   },
-  pix: { chave: "", chaveExibida: "", titular: "", cidade: "ITAPETIM", banco: "", agencia: "", conta: "" },
+  pix: {
+    chave: "+5547991173357", chaveExibida: "(47) 99117-3357 (celular)",
+    titular: "Luan Lucas Rodrigues Dimas", nomePix: "Luan Lucas R Dimas", cidade: "ITAJAI",
+    banco: "Santander", agencia: "", conta: "",
+  },
   supabase: { url: "https://uployotkybhafxhtpxib.supabase.co", key: "sb_publishable_4-5rkev6-InWuLJXbLTprQ_uwGFQDXc" },
 
   hero: {
     tag: "Projeto Radical Sertão · Missão JUVEP",
     titulo: "Você também faz parte da *missão de Deus*.",
-    lead: "Sou o Luan, missionário em Piedade do Ouro, no Sertão de Pernambuco. Quem ora, quem oferta e quem vai planta a mesma semente.",
+    lead: "Sou o Luan, missionário da Comunidade Amar (Itajaí/SC) em Piedade do Ouro, no Sertão de Pernambuco. Quem ora, quem oferta e quem vai planta a mesma semente.",
     foto: "img/luan-hero.jpg", fotoW: 960, fotoH: 1280,
     fotoAlt: "Luan Lucas sorrindo no sertão, com a camiseta 'Até o último povoado'",
     selo: "Até o último povoado",
@@ -41,21 +47,15 @@ export default {
     menu: "O campo",
     tag: "Onde estou hoje",
     titulo: "Piedade do Ouro, Itapetim/PE",
-    sub: "Um povoado do Sertão sem igreja estabelecida. Desde julho de 2026, a 13ª equipe do Radical Sertão vive ali para ver nascer uma igreja.",
+    sub: "Um povoado do Sertão sem igreja estabelecida. Desde julho de 2026, a 13ª equipe do Radical Sertão vive ali e nos sítios do Santo Agostinho para ver nascer uma igreja.",
     fatos: [["2 anos", "de projeto no campo"], ["13ª", "equipe do Radical Sertão"], ["6 meses", "no povoado em dez/2026"]],
     fotos: [
       { src: "img/pregacao.jpg", w: 789, h: 1400, forma: "tall", legenda: "Pregação", alt: "Luan lendo a Bíblia em um culto à noite no povoado" },
-      { src: "img/criancas-roda.jpg", w: 1400, h: 1050, forma: "wide", legenda: "Crianças", alt: "Luan sentado no chão em roda com crianças, na calçada" },
+      { src: "img/louvor.jpg", w: 1400, h: 1050, forma: "wide", legenda: "Cultos nas casas", alt: "Culto na porta de uma casa com cadeiras na rua" },
       { src: "img/visita-dona.jpg", w: 1050, h: 1400, legenda: "Visitas", alt: "Luan abraçado a uma senhora do povoado" },
-      { src: "img/estudo-mulheres.jpg", w: 1050, h: 1400, legenda: "Estudos nos lares", alt: "Mulheres estudando a Bíblia em uma sala" },
-      { src: "img/culto-rua.jpg", w: 1053, h: 1400, legenda: "Cultos na rua", alt: "Culto à noite ao ar livre com a vizinhança reunida" },
-      { src: "img/criancas-casa.jpg", w: 1050, h: 1400, forma: "tall", legenda: "Escola bíblica", alt: "Crianças reunidas em uma casa com fantasias de frutas" },
-      { src: "img/estudo-varanda.jpg", w: 1400, h: 788, forma: "wide", legenda: "Discipulado", alt: "Estudo bíblico em grupo na varanda de uma casa" },
-      { src: "img/estudo-homens.jpg", w: 1050, h: 1400, legenda: "Homens", alt: "Homens reunidos em cadeiras para estudo bíblico" },
-      { src: "img/louvor.jpg", w: 1400, h: 1050, legenda: "Louvor", alt: "Culto na porta de uma casa com cadeiras na rua" },
-      { src: "img/equipe-campo.jpg", w: 1280, h: 960, legenda: "Equipe", alt: "Equipe missionária em frente a uma casa no sertão" },
       { src: "img/culto-quintal.jpg", w: 960, h: 1280, legenda: "Cultos no quintal", alt: "Culto à noite em um quintal de terra" },
-      { src: "img/visita-indigena.jpg", w: 960, h: 1280, legenda: "Povos originários", alt: "Luan e uma missionária ao lado de uma senhora indígena" },
+      { src: "img/criancas-casa.jpg", w: 1050, h: 1400, legenda: "Crianças", alt: "Crianças reunidas em uma casa com fantasias de frutas" },
+      { src: "img/estudo-homens.jpg", w: 1050, h: 1400, legenda: "Discipulado", alt: "Homens reunidos em cadeiras para estudo bíblico" },
     ],
   },
   chamado: {
@@ -72,13 +72,9 @@ export default {
     ],
   },
   diario: {
-    titulo: "Reflexões do mês",
-    sub: "Todo mês, um relato do que Deus tem feito no povoado e falado ao meu coração.",
-    // Mostrado se o banco estiver fora do ar. Os relatos de verdade entram por /atualizar.
-    inicial: [
-      { mes: "2026-12-01", titulo: "Seis meses em Piedade do Ouro", foto_url: "img/culto-noite.jpg", video_url: "",
-        texto: "Deus tem aberto portas: cultos, estudos bíblicos nos lares, encontros com crianças, jovens, adultos e idosos, e espaço nas escolas e creches do povoado. Em mim, tem sido um tempo de tratamento e amadurecimento. Cada porta aberta é graça. A obra é do Senhor." },
-    ],
+    sub: "Todo mês, o informativo de campo: o que Deus fez, fotos, reflexão e motivos de oração.",
+    // Reserva caso o banco esteja fora do ar. Os meses entram pelo painel /atualizar.
+    inicial: [novembro],
   },
   futuro: {
     titulo: "Um chamado para a *vida inteira*.",
@@ -103,17 +99,18 @@ export default {
     tag: "Ore comigo",
     titulo: "15 minutos de oração já fazem de você *parte do campo*.",
     itens: [
-      "Pelo povo de Piedade do Ouro e pela igreja que vai nascer ali.",
-      "Pela 13ª equipe do Radical Sertão.",
+      "Pelo povo de Piedade, do Sítio Santo Agostinho e pela igreja que vai nascer ali.",
+      "Pela 13ª equipe do Radical Sertão: unidade e direção de Deus.",
+      "Pela minha família, especialmente pelos meus pais.",
       "Por direção de Deus em cada decisão da próxima etapa.",
       "Por provisão para estudos, capacitação e preparo transcultural.",
     ],
   },
   final: {
-    grande: "Até o último povoado.",
-    versiculo: "Anunciai entre as nações a sua glória, entre todos os povos, as suas maravilhas.",
-    ref: "Salmos 96:3",
+    grande: "A missão será cumprida.",
+    versiculo: "E este evangelho do Reino será pregado em todo o mundo, em testemunho a todas as nações.",
+    ref: "Mateus 24:14",
     cta: "Caminhe comigo",
   },
-  rodape: "Missionário da 13ª equipe do Projeto Radical Sertão, Missão JUVEP",
+  rodape: "Luan Lucas Rodrigues Dimas · Missionário da Comunidade Amar (Itajaí/SC) · 13ª equipe do Projeto Radical Sertão, Missão JUVEP",
 };

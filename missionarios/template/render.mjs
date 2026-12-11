@@ -38,13 +38,13 @@ function nav(c) {
   const links = [
     c.campo && ["#campo", c.campo.menu || "O campo"],
     c.chamado && ["#chamado", "Chamado"],
-    ["#diario", "Diário"],
+    ["#mes", "Informativo", "nav__mes"],
     c.futuro && ["#futuro", "Próximos passos"],
   ].filter(Boolean);
   return `<header class="nav">
   <div class="wrap nav__in">
     <a class="logo" href="#top">${e(c.marca.nome)}<span>${e(c.marca.sub)}</span></a>
-    <nav class="nav__links" aria-label="Seções">${links.map(([h, l]) => `<a href="${h}">${e(l)}</a>`).join("")}</nav>
+    <nav class="nav__links" aria-label="Seções">${links.map(([h, l, k]) => `<a href="${h}"${k ? ` class="${k}" id="navMes"` : ""}>${e(l)}</a>`).join("")}</nav>
     <a class="btn btn--y btn--sm" href="#apoiar" data-wa="apoiar">Quero apoiar</a>
   </div>
 </header>`;
@@ -53,6 +53,7 @@ function nav(c) {
 const hero = (h) => `<section class="hero">
   <div class="wrap hero__grid">
     <div class="hero__copy">
+      <a class="mes-chip" href="#mes" id="mesChip" hidden><b>Novo</b><span>Informativo do mês</span></a>
       <p class="tag">${e(h.tag)}</p>
       <h1>${em(h.titulo)}</h1>
       <p class="hero__lead">${e(h.lead)}</p>
@@ -101,16 +102,18 @@ const chamado = (c) => `<section class="sec sec--sand" id="chamado">
   </div>
 </section>`;
 
-const diario = (d = {}) => `<section class="sec" id="diario">
+const diario = (d = {}) => `<section class="sec mes" id="mes">
   <div class="wrap">
     <div class="head">
-      <p class="tag tag--dark">Diário de campo</p>
-      <h2>${e(d.titulo || "Notícias do campo")}</h2>
+      <p class="tag tag--dark">Informativo de campo</p>
+      <h2 id="mesH2">${e(d.titulo || "Aconteceu no mês")}</h2>
       <p class="head__sub">${e(d.sub || "Todo mês, um relato do que Deus tem feito no campo.")}</p>
     </div>
-    <div class="diary" id="diary"><p class="diary__empty">${e(d.vazio || "Em breve, o primeiro relato do campo.")}</p></div>
+    <div class="mes__tabs" id="mesTabs" role="tablist" aria-label="Meses"></div>
+    <div id="mesBody"><p class="diary__empty">${e(d.vazio || "Em breve, o primeiro relato do campo.")}</p></div>
   </div>
-</section>`;
+</section>
+<dialog class="lb" id="lb"><button class="lb__x" id="lbX" aria-label="Fechar">×</button><img id="lbImg" alt=""><div class="lb__nav"><button id="lbP" aria-label="Foto anterior">‹</button><span id="lbN"></span><button id="lbN2" aria-label="Próxima foto">›</button></div></dialog>`;
 
 const futuro = (f) => `<section class="sec sec--ink" id="futuro">
   <div class="wrap">
@@ -236,19 +239,33 @@ export function renderAdmin(c) {
   </section>
 
   <section id="editor" class="admin__card" hidden>
-    <div class="admin__top"><h1 id="formTitle">Novo relato do mês</h1><button class="linkbtn" id="logout" type="button">Sair</button></div>
+    <div class="admin__top"><h1 id="formTitle">Informativo do mês</h1><button class="linkbtn" id="logout" type="button">Sair</button></div>
     <form id="entryForm">
       <label class="field" for="fMes">Mês</label>
       <input class="input" id="fMes" type="month" required>
       <label class="field" for="fTitulo">Título</label>
       <input class="input" id="fTitulo" maxlength="120" placeholder="Ex.: A primeira célula no povoado" required>
-      <label class="field" for="fTexto">Relato <span class="muted" id="count">0/1200</span></label>
-      <textarea class="input" id="fTexto" rows="7" maxlength="1200" placeholder="O que Deus fez este mês? O que Ele tem falado ao seu coração? Escreva curto: 4 a 6 frases." required></textarea>
-      <label class="field" for="fFoto">Foto (opcional)</label>
-      <input class="input" id="fFoto" type="file" accept="image/*">
-      <img id="fPreview" class="admin__preview" alt="" hidden>
+      <label class="field" for="fTexto">Aconteceu no mês <span class="muted" id="count">0/4000</span></label>
+      <textarea class="input" id="fTexto" rows="9" maxlength="4000" placeholder="O que Deus fez este mês? Deixe uma linha em branco entre os parágrafos." required></textarea>
+      <label class="field" for="fFotos">Fotos do mês <span class="muted">(a primeira é a capa · até 24)</span></label>
+      <input class="input" id="fFotos" type="file" accept="image/*" multiple>
+      <ul class="admin__fotos" id="fFotosList"></ul>
       <label class="field" for="fVideo">Vídeo (opcional): link do YouTube ou Instagram</label>
       <input class="input" id="fVideo" type="url" placeholder="https://youtu.be/...">
+      <details class="admin__more" id="moreBox"><summary>Versículo, reflexão, gratidão e oração</summary>
+        <label class="field" for="fVers">Versículo do mês</label>
+        <textarea class="input" id="fVers" rows="2" maxlength="400" placeholder="Anunciai entre as nações a sua glória..."></textarea>
+        <label class="field" for="fVersRef">Referência</label>
+        <input class="input" id="fVersRef" maxlength="80" placeholder="Salmos 96:3">
+        <label class="field" for="fRefT">Reflexão: título</label>
+        <input class="input" id="fRefT" maxlength="120" placeholder="Os campos estão brancos">
+        <label class="field" for="fRefX">Reflexão: texto</label>
+        <textarea class="input" id="fRefX" rows="8" maxlength="6000" placeholder="Linha em branco entre os parágrafos."></textarea>
+        <label class="field" for="fGrat">Motivos de gratidão <span class="muted">(um por linha)</span></label>
+        <textarea class="input" id="fGrat" rows="5" placeholder="Pelos estudos bíblicos nos lares..."></textarea>
+        <label class="field" for="fOrac">Motivos de oração <span class="muted">(um por linha)</span></label>
+        <textarea class="input" id="fOrac" rows="5" placeholder="Pela equipe em campo..."></textarea>
+      </details>
       <button class="btn btn--y btn--block" type="submit" id="saveBtn">Publicar no site</button>
       <button class="linkbtn" type="button" id="cancelEdit" hidden>Cancelar edição</button>
       <p class="err" id="saveErr" role="alert"></p>
