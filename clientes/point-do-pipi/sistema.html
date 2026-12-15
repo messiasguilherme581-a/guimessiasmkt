@@ -2,13 +2,17 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="viewport" content="width=device-width,initial-scale=1,minimum-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<script>/* sem zoom por pinça */
+['gesturestart','gesturechange','gestureend'].forEach(function(e){document.addEventListener(e,function(ev){ev.preventDefault();},{passive:false});});
+document.addEventListener('touchmove',function(ev){if(ev.touches.length>1||(ev.scale&&ev.scale!==1))ev.preventDefault();},{passive:false});</script>
 <meta name="theme-color" content="#121110">
 <title>Sistema Point do Pipi</title>
 <link rel="icon" href="img/icone.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bowlby+One&family=Manrope:wght@400;500;600;700;800&family=JetBrains+Mono:wght@500;700&display=swap">
 <style>
+*{touch-action:pan-x pan-y}
 /* Sistema de balcão: cada função vê só as próprias abas. Celular primeiro, botões grandes; o dashboard abre em duas colunas em telas largas. */
 :root{
   --chapa:#121110; --chapa-2:#1c1a17; --chapa-3:#2c2823; --chapa-4:#3a352f;
