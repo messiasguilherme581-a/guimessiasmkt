@@ -5,6 +5,13 @@
 <title>Clássicos Barbearia — Agendamento de cortes</title>
 <style>
   @font-face { font-family: "Anton"; src: url("assets/fonts/anton-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "League"; src: url("assets/fonts/league-gothic-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Bebas"; src: url("assets/fonts/bebas-neue-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Oswald"; font-weight: 500; src: url("assets/fonts/oswald-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Oswald"; font-weight: 600; src: url("assets/fonts/oswald-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Bodoni"; font-weight: 500; src: url("assets/fonts/bodoni-moda-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Bodoni"; font-style: italic; font-weight: 400; src: url("assets/fonts/bodoni-moda-latin-400-italic.woff2") format("woff2"); }
+  @font-face { font-family: "Bodoni"; font-style: italic; font-weight: 500; src: url("assets/fonts/bodoni-moda-latin-500-italic.woff2") format("woff2"); }
   @font-face { font-family: "Playfair"; font-style: italic; font-weight: 400; src: url("assets/fonts/playfair-display-latin-400-italic.woff2") format("woff2"); }
   @font-face { font-family: "Playfair"; font-style: italic; font-weight: 500; src: url("assets/fonts/playfair-display-latin-500-italic.woff2") format("woff2"); }
   @font-face { font-family: "Barlow"; font-weight: 500; src: url("assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
@@ -12,21 +19,18 @@
   @font-face { font-family: "Barlow"; font-weight: 700; src: url("assets/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
 
   :root {
-    /* paleta tirada do uniforme e do patch da marca */
-    --preto: #100e0c;
-    --carvao: #1d1915;
-    --areia: #d9bf9a;
-    --areia-clara: #efe3cf;
-    --areia-escura: #a98a62;
-    --papel: #f4eee3;
+    /* paleta tirada do uniforme e do patch da marca, levada para champanhe */
+    --preto: #0b0a08;
+    --carvao: #1a1612;
+    --champ-luz: #f4e6c9;
+    --champ: #d8bd92;
+    --champ-meio: #c2a174;
+    --champ-fundo: #94754a;
+    --papel: #f3ede2;
+    --metal: linear-gradient(178deg, #f6ead0 0%, #e3c99d 26%, #c5a577 55%, #a98858 78%, #d2b384 100%);
   }
   * { box-sizing: border-box; margin: 0; padding: 0; }
   html, body { background: #000; }
-
-  /* formato de lâmina — mesmo recorte do patch bordado na camisa */
-  .lamina {
-    clip-path: polygon(3.5% 0, 96.5% 0, 96.5% 20%, 100% 20%, 100% 80%, 96.5% 80%, 96.5% 100%, 3.5% 100%, 3.5% 80%, 0 80%, 0 20%, 3.5% 20%);
-  }
 
   .arte {
     position: relative;
@@ -40,158 +44,196 @@
   .feed  { --h: 1350px; }
   .story { --h: 1920px; }
 
-  /* luz quente atrás da dupla: separa o recorte do fundo */
+  /* foco de luz quente atrás da dupla + vinheta nas bordas */
   .luz {
     position: absolute; inset: 0;
     background:
-      radial-gradient(ellipse 62% 46% at 50% var(--luz-y), rgba(217,191,154,.30) 0%, rgba(217,191,154,.10) 45%, rgba(217,191,154,0) 72%),
-      linear-gradient(180deg, #17130f 0%, var(--preto) 100%);
+      radial-gradient(ellipse 85% 70% at 50% 50%, rgba(11,10,8,0) 55%, rgba(5,4,3,.62) 100%),
+      radial-gradient(ellipse 58% 40% at 50% var(--luz-y), rgba(216,189,146,.26) 0%, rgba(216,189,146,.09) 46%, rgba(216,189,146,0) 74%),
+      linear-gradient(180deg, #15110d 0%, var(--preto) 70%);
   }
-  .feed  { --luz-y: 46%; }
-  .story { --luz-y: 50%; }
+  .feed  { --luz-y: 44%; }
+  .story { --luz-y: 47%; }
 
-  /* moldura fina com cantos de lâmina */
-  .moldura {
-    position: absolute; inset: 34px;
-    border: 1.5px solid rgba(217,191,154,.34);
-    pointer-events: none;
-    z-index: 6;
-  }
+  /* moldura: fio fino + cantoneiras */
+  .moldura { position: absolute; inset: 34px; z-index: 6; pointer-events: none; border: 1px solid rgba(216,189,146,.22); }
+  .moldura i { position: absolute; width: 26px; height: 26px; border: 0 solid var(--champ); }
+  .moldura i:nth-child(1) { left: -1px;  top: -1px;    border-left-width: 2px;  border-top-width: 2px; }
+  .moldura i:nth-child(2) { right: -1px; top: -1px;    border-right-width: 2px; border-top-width: 2px; }
+  .moldura i:nth-child(3) { left: -1px;  bottom: -1px; border-left-width: 2px;  border-bottom-width: 2px; }
+  .moldura i:nth-child(4) { right: -1px; bottom: -1px; border-right-width: 2px; border-bottom-width: 2px; }
 
+  /* selo da marca: lâmina em fio, como o patch bordado */
   .marca {
     position: absolute; left: 0; right: 0; top: var(--marca-y);
-    display: flex; align-items: center; justify-content: center; gap: 22px;
+    display: flex; align-items: center; justify-content: center; gap: 20px;
     z-index: 7;
   }
-  .marca .fio { width: 96px; height: 1.5px; background: rgba(217,191,154,.55); }
-  .marca .selo {
-    background: var(--areia);
-    color: var(--preto);
-    padding: 11px 44px 10px;
-    text-align: center;
-    line-height: 1;
+  .fio { position: relative; width: 104px; height: 1px; background: linear-gradient(90deg, rgba(216,189,146,0), rgba(216,189,146,.7)); }
+  .fio.dir { transform: scaleX(-1); }
+  .fio::after { content: ""; position: absolute; right: -3px; top: -3px; width: 7px; height: 7px; background: var(--champ); transform: rotate(45deg); }
+  .selo { position: relative; width: 252px; height: 82px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1; }
+  .selo svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .selo b {
+    position: relative;
+    font-family: "Oswald", sans-serif; font-weight: 600;
+    font-size: 31px; letter-spacing: .16em; margin-right: -.16em;
+    background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
   }
-  .marca .selo b {
-    display: block;
-    font-family: "Anton", sans-serif; font-weight: 400;
-    font-size: 34px; letter-spacing: .06em;
+  .selo span {
+    position: relative; margin-top: 8px;
+    font-weight: 600; font-size: 12.5px; letter-spacing: .56em; margin-right: -.56em;
+    color: rgba(244,230,201,.82);
   }
-  .marca .selo span {
-    display: block; margin-top: 6px;
-    font-weight: 700; font-size: 13.5px; letter-spacing: .46em; margin-right: -.46em;
-  }
-  .feed  { --marca-y: 62px; }
-  .story { --marca-y: 268px; }
+  .feed  { --marca-y: 60px; }
+  .story { --marca-y: 262px; }
 
   .chamada {
     position: absolute; left: 0; right: 0; top: var(--chamada-y);
     text-align: center;
-    font-weight: 600; font-size: 25px; letter-spacing: .44em; margin-right: -.44em;
-    color: var(--areia-clara);
+    font-weight: 500; font-size: 23px; letter-spacing: .58em; margin-right: -.58em;
+    color: var(--champ-luz);
     z-index: 2;
   }
-  .feed  { --chamada-y: 170px; }
+  .feed  { --chamada-y: 176px; }
   .story { --chamada-y: 420px; }
 
   /* palavra gigante atrás das cabeças = profundidade */
   .gigante {
     position: absolute; left: 0; right: 0; top: var(--gig-y);
     text-align: center;
-    font-family: "Anton", sans-serif; font-weight: 400;
-    font-size: var(--gig-size); line-height: .86; letter-spacing: .012em;
-    color: var(--areia);
+    font-family: var(--gig-font); font-weight: var(--gig-weight, 400);
+    font-size: var(--gig-size); line-height: var(--gig-lh, .9); letter-spacing: var(--gig-ls, .012em);
+    margin-right: calc(-1 * var(--gig-ls, 0em));
+    background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
+    filter: drop-shadow(0 10px 30px rgba(0,0,0,.55));
     z-index: 2;
   }
-  .feed  { --gig-y: 214px; --gig-size: 326px; }
-  .story { --gig-y: 476px; --gig-size: 336px; }
 
-  .dupla {
+  .g-anton   { --gig-font: "Anton";  --gig-size: 326px; --gig-lh: .86; }
+  .g-league  { --gig-font: "League"; --gig-size: 452px; --gig-lh: .8; --gig-ls: .035em; }
+  .g-bebas   { --gig-font: "Bebas";  --gig-size: 388px; --gig-lh: .82; --gig-ls: .02em; }
+  .g-oswald  { --gig-font: "Oswald"; --gig-weight: 600; --gig-size: 300px; --gig-lh: 1; --gig-ls: .01em; }
+  .g-bodoni  { --gig-font: "Bodoni"; --gig-weight: 500; --gig-size: 212px; --gig-lh: 1; --gig-ls: .012em; }
+  .feed  { --gig-y: 214px; }
+  .story { --gig-y: 470px; }
+  .feed.g-league  { --gig-y: 218px; }
+  .feed.g-bebas   { --gig-y: 216px; }
+  .feed.g-oswald  { --gig-y: 150px; }
+  .feed.g-bodoni  { --gig-y: 264px; }
+  .story.g-bodoni { --gig-y: 548px; }
+  .feed.g-bodoni .chamada { top: 216px; }
+  .story.g-bodoni .chamada { top: 478px; }
+
+  .dupla, .tom {
     position: absolute; left: 50%;
-    width: var(--dupla-w);
+    width: var(--dupla-w); aspect-ratio: 1086 / 1448;
     transform: translateX(-50%);
     top: var(--dupla-y);
+  }
+  .dupla {
     z-index: 3;
-    filter: contrast(1.06) saturate(.94) brightness(.97);
+    filter: contrast(1.08) saturate(.95) brightness(.98) drop-shadow(0 14px 46px rgba(0,0,0,.72));
+  }
+  /* banho de luz só sobre o recorte: quente em cima, fechando para baixo */
+  .tom {
+    z-index: 3;
+    -webkit-mask: url("assets/dupla-recorte.png") center / 100% 100% no-repeat;
+            mask: url("assets/dupla-recorte.png") center / 100% 100% no-repeat;
+    background: linear-gradient(180deg, rgba(255,222,170,.08) 0%, rgba(255,222,170,.02) 34%, rgba(20,12,4,.18) 60%, rgba(8,6,4,.50) 100%);
+    mix-blend-mode: soft-light;
   }
   .feed  { --dupla-w: 1004px; --dupla-y: 72px; }
   .story { --dupla-w: 1040px; --dupla-y: 336px; }
 
   .sombra-base {
     position: absolute; left: 0; right: 0; bottom: 0; height: var(--sombra-h);
-    background: linear-gradient(180deg, rgba(16,14,12,0) 0%, rgba(16,14,12,.86) 34%, rgba(16,14,12,.98) 58%, var(--preto) 100%);
+    background: linear-gradient(180deg, rgba(11,10,8,0) 0%, rgba(11,10,8,.86) 34%, rgba(11,10,8,.98) 58%, var(--preto) 100%);
     z-index: 4;
   }
-  .feed  { --sombra-h: 400px; }
-  .story { --sombra-h: 640px; }
+  .feed  { --sombra-h: 410px; }
+  .story { --sombra-h: 650px; }
 
   .rodape {
     position: absolute; left: 0; right: 0; bottom: var(--rodape-b);
     display: flex; flex-direction: column; align-items: center;
     z-index: 5;
   }
-  .feed  { --rodape-b: 64px; }
-  .feed .servicos { display: none; }
-  .feed .frase { font-size: 62px; }
-  .feed .cta { margin-top: 26px; }
-  .feed .bio { margin-top: 18px; }
+  .feed  { --rodape-b: 66px; }
   .story { --rodape-b: 262px; }
 
   .frase {
     font-family: "Playfair", serif; font-style: italic; font-weight: 400;
-    font-size: 66px; line-height: 1.04; letter-spacing: -.005em;
+    font-size: 60px; line-height: 1.04; letter-spacing: -.005em;
     color: var(--papel);
     text-align: center;
+    text-shadow: 0 2px 24px rgba(0,0,0,.6);
   }
-  .frase em { font-style: italic; font-weight: 500; color: var(--areia); }
+  .frase em {
+    font-style: italic; font-weight: 500;
+    background: var(--metal); -webkit-background-clip: text; background-clip: text; color: transparent;
+    padding-right: .06em;
+  }
+
+  .divisa { margin-top: 20px; display: flex; align-items: center; gap: 14px; }
+  .divisa s { width: 86px; height: 1px; background: linear-gradient(90deg, rgba(216,189,146,0), rgba(216,189,146,.75)); }
+  .divisa s:last-child { transform: scaleX(-1); }
+  .divisa i { width: 7px; height: 7px; background: var(--champ); transform: rotate(45deg); }
 
   .servicos {
-    margin-top: 20px;
+    margin-top: 18px;
     display: flex; align-items: center; gap: 18px;
-    font-weight: 600; font-size: 23px; letter-spacing: .34em;
-    color: rgba(244,238,227,.78);
+    font-weight: 500; font-size: 22px; letter-spacing: .40em;
+    color: rgba(243,237,226,.74);
   }
-  .servicos i { width: 5px; height: 5px; background: var(--areia); transform: rotate(45deg); }
+  .servicos i { width: 5px; height: 5px; background: var(--champ); transform: rotate(45deg); }
+  .feed .servicos { display: none; }
 
+  /* botão-lâmina: preenchimento metálico + filete interno */
   .cta {
-    margin-top: 34px;
-    background: var(--areia);
-    color: var(--preto);
-    padding: 22px 76px 20px;
-    display: flex; align-items: center; gap: 20px;
-    font-family: "Anton", sans-serif; font-weight: 400;
-    font-size: 38px; letter-spacing: .05em; line-height: 1;
+    position: relative; margin-top: 24px;
+    width: 548px; height: 82px;
+    display: flex; align-items: center; justify-content: center; gap: 18px;
+    font-family: "Oswald", sans-serif; font-weight: 600;
+    font-size: 27px; letter-spacing: .15em; line-height: 1;
+    color: #17120c;
+    filter: drop-shadow(0 12px 30px rgba(0,0,0,.6));
   }
-  .cta svg { width: 30px; height: 30px; }
+  .cta > svg.forma { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .cta > span, .cta > svg.seta { position: relative; }
+  .cta svg.seta { width: 26px; height: 26px; }
 
   .bio {
-    margin-top: 20px;
-    font-weight: 600; font-size: 21px; letter-spacing: .40em; margin-right: -.40em;
-    color: var(--areia);
+    margin-top: 18px;
+    font-weight: 600; font-size: 19px; letter-spacing: .52em; margin-right: -.52em;
+    color: var(--champ);
   }
 
-  /* grão de filme: tira o aspecto "digital limpo demais" */
-  .grao {
-    position: absolute; inset: 0; z-index: 8; pointer-events: none;
-    opacity: .16; mix-blend-mode: overlay;
-  }
+  /* grão de filme */
+  .grao { position: absolute; inset: 0; z-index: 8; pointer-events: none; opacity: .13; mix-blend-mode: overlay; }
 
-  /* ---------- VERSÃO CLARA (direção B) ---------- */
-  .clara { background: var(--papel); color: var(--preto); }
+  /* ---------- VERSÃO CLARA ---------- */
+  .clara { background: var(--papel); }
   .clara .luz {
     background:
-      radial-gradient(ellipse 70% 50% at 50% 52%, rgba(255,255,255,.75) 0%, rgba(255,255,255,0) 70%),
-      linear-gradient(180deg, #efe6d6 0%, #e6d8c0 100%);
+      radial-gradient(ellipse 85% 70% at 50% 50%, rgba(120,96,62,0) 55%, rgba(120,96,62,.20) 100%),
+      radial-gradient(ellipse 66% 46% at 50% 46%, rgba(255,255,255,.85) 0%, rgba(255,255,255,0) 72%),
+      linear-gradient(180deg, #efe7d8 0%, #e2d3ba 100%);
   }
-  .clara .moldura { border-color: rgba(16,14,12,.30); }
-  .clara .marca .fio { background: rgba(16,14,12,.45); }
-  .clara .marca .selo { background: var(--preto); color: var(--areia-clara); }
-  .clara .chamada { color: var(--carvao); }
-  .clara .gigante { color: var(--preto); }
-  .clara .dupla { filter: contrast(1.05) saturate(.96); }
-  .clara .sombra-base {
-    background: linear-gradient(180deg, rgba(16,14,12,0) 0%, rgba(16,14,12,.80) 38%, rgba(16,14,12,.97) 62%, var(--preto) 100%);
-  }
-  .clara .grao { opacity: .10; mix-blend-mode: multiply; }
+  .clara { --metal-escuro: linear-gradient(178deg, #2a231b 0%, #0f0c09 60%, #241d15 100%); }
+  .clara .moldura { border-color: rgba(23,18,12,.24); }
+  .clara .moldura i { border-color: #17120c; }
+  .clara .moldura i:nth-child(n+3) { border-color: var(--champ); }
+  .clara .fio { background: linear-gradient(90deg, rgba(23,18,12,0), rgba(23,18,12,.6)); }
+  .clara .fio::after { background: #17120c; }
+  .clara .selo svg polygon { stroke: #17120c; }
+  .clara .selo b { background: var(--metal-escuro); -webkit-background-clip: text; background-clip: text; }
+  .clara .selo span { color: rgba(23,18,12,.8); }
+  .clara .chamada { color: #2a231b; }
+  .clara .gigante { background: var(--metal-escuro); -webkit-background-clip: text; background-clip: text; filter: none; }
+  .clara .dupla { filter: contrast(1.06) saturate(.92) drop-shadow(0 16px 40px rgba(60,44,22,.34)); }
+  .clara .tom { opacity: .5; }
+  .clara .grao { opacity: .09; mix-blend-mode: multiply; }
 </style>
 </head>
 <body>
@@ -201,27 +243,41 @@
 
   <div class="marca">
     <span class="fio"></span>
-    <div class="selo lamina"><b>CLÁSSICOS</b><span>BARBEARIA</span></div>
-    <span class="fio"></span>
+    <div class="selo">
+      <svg viewBox="0 0 252 82" fill="none"><polygon points="11,1 241,1 241,17 251,17 251,65 241,65 241,81 11,81 11,65 1,65 1,17 11,17" stroke="#d8bd92" stroke-width="1.4"/></svg>
+      <b>CLÁSSICOS</b><span>BARBEARIA</span>
+    </div>
+    <span class="fio dir"></span>
   </div>
 
   <div class="chamada">AGENDA ABERTA</div>
   <div class="gigante">AGENDE</div>
 
   <img class="dupla" src="assets/dupla-recorte.png" alt="">
+  <div class="tom"></div>
   <div class="sombra-base"></div>
 
   <div class="rodape">
     <p class="frase">Seu corte, do jeito <em>clássico.</em></p>
+    <div class="divisa"><s></s><i></i><s></s></div>
     <div class="servicos">CORTE <i></i> BARBA <i></i> HORA MARCADA</div>
-    <div class="cta lamina">
-      AGENDAR MEU HORÁRIO
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 12h15M13 5.5 19.5 12 13 18.5"/></svg>
+    <div class="cta">
+      <svg class="forma" viewBox="0 0 548 82" preserveAspectRatio="none">
+        <defs>
+          <linearGradient id="ouro" x1="0" y1="0" x2="1" y2="1">
+            <stop offset="0" stop-color="#f3e4c4"/><stop offset=".38" stop-color="#dcc197"/><stop offset=".72" stop-color="#bd9c6c"/><stop offset="1" stop-color="#d9bc8e"/>
+          </linearGradient>
+        </defs>
+        <polygon points="16,0 532,0 532,17 548,17 548,65 532,65 532,82 16,82 16,65 0,65 0,17 16,17" fill="url(#ouro)"/>
+        <polygon points="22,6 526,6 526,23 542,23 542,59 526,59 526,76 22,76 22,59 6,59 6,23 22,23" fill="none" stroke="#17120c" stroke-opacity=".42" stroke-width="1"/>
+      </svg>
+      <span>AGENDAR MEU HORÁRIO</span>
+      <svg class="seta" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="square"><path d="M3 12h17M14 6l6 6-6 6"/></svg>
     </div>
     <div class="bio">LINK NA BIO</div>
   </div>
 
-  <div class="moldura"></div>
+  <div class="moldura"><i></i><i></i><i></i><i></i></div>
   <svg class="grao" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
     <filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.1 -.1"/></filter>
     <rect width="100%" height="100%" filter="url(#g)"/>
@@ -229,10 +285,11 @@
 </div>
 
 <script>
-  // ?f=feed|story  &  ?t=escura|clara
+  // ?f=feed|story  &  ?t=escura|clara  &  ?g=anton|league|bebas|oswald|bodoni
   const p = new URLSearchParams(location.search);
   const a = document.getElementById('arte');
   a.classList.add(p.get('f') === 'story' ? 'story' : 'feed');
+  a.classList.add('g-' + (p.get('g') || 'bodoni'));
   if (p.get('t') === 'clara') a.classList.add('clara');
 </script>
 </body>
