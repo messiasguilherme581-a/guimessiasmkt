@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<title>Clássicos Barbearia — Agendamento de cortes</title>
+<style>
+  @font-face { font-family: "Anton"; src: url("assets/fonts/anton-latin-400-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Playfair"; font-style: italic; font-weight: 400; src: url("assets/fonts/playfair-display-latin-400-italic.woff2") format("woff2"); }
+  @font-face { font-family: "Playfair"; font-style: italic; font-weight: 500; src: url("assets/fonts/playfair-display-latin-500-italic.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 500; src: url("assets/fonts/barlow-condensed-latin-500-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 600; src: url("assets/fonts/barlow-condensed-latin-600-normal.woff2") format("woff2"); }
+  @font-face { font-family: "Barlow"; font-weight: 700; src: url("assets/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2"); }
+
+  :root {
+    /* paleta tirada do uniforme e do patch da marca */
+    --preto: #100e0c;
+    --carvao: #1d1915;
+    --areia: #d9bf9a;
+    --areia-clara: #efe3cf;
+    --areia-escura: #a98a62;
+    --papel: #f4eee3;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { background: #000; }
+
+  /* formato de lâmina — mesmo recorte do patch bordado na camisa */
+  .lamina {
+    clip-path: polygon(3.5% 0, 96.5% 0, 96.5% 20%, 100% 20%, 100% 80%, 96.5% 80%, 96.5% 100%, 3.5% 100%, 3.5% 80%, 0 80%, 0 20%, 3.5% 20%);
+  }
+
+  .arte {
+    position: relative;
+    width: 1080px;
+    height: var(--h);
+    overflow: hidden;
+    background: var(--preto);
+    color: var(--papel);
+    font-family: "Barlow", sans-serif;
+  }
+  .feed  { --h: 1350px; }
+  .story { --h: 1920px; }
+
+  /* luz quente atrás da dupla: separa o recorte do fundo */
+  .luz {
+    position: absolute; inset: 0;
+    background:
+      radial-gradient(ellipse 62% 46% at 50% var(--luz-y), rgba(217,191,154,.30) 0%, rgba(217,191,154,.10) 45%, rgba(217,191,154,0) 72%),
+      linear-gradient(180deg, #17130f 0%, var(--preto) 100%);
+  }
+  .feed  { --luz-y: 46%; }
+  .story { --luz-y: 50%; }
+
+  /* moldura fina com cantos de lâmina */
+  .moldura {
+    position: absolute; inset: 34px;
+    border: 1.5px solid rgba(217,191,154,.34);
+    pointer-events: none;
+    z-index: 6;
+  }
+
+  .marca {
+    position: absolute; left: 0; right: 0; top: var(--marca-y);
+    display: flex; align-items: center; justify-content: center; gap: 22px;
+    z-index: 7;
+  }
+  .marca .fio { width: 96px; height: 1.5px; background: rgba(217,191,154,.55); }
+  .marca .selo {
+    background: var(--areia);
+    color: var(--preto);
+    padding: 11px 44px 10px;
+    text-align: center;
+    line-height: 1;
+  }
+  .marca .selo b {
+    display: block;
+    font-family: "Anton", sans-serif; font-weight: 400;
+    font-size: 34px; letter-spacing: .06em;
+  }
+  .marca .selo span {
+    display: block; margin-top: 6px;
+    font-weight: 700; font-size: 13.5px; letter-spacing: .46em; margin-right: -.46em;
+  }
+  .feed  { --marca-y: 62px; }
+  .story { --marca-y: 268px; }
+
+  .chamada {
+    position: absolute; left: 0; right: 0; top: var(--chamada-y);
+    text-align: center;
+    font-weight: 600; font-size: 25px; letter-spacing: .44em; margin-right: -.44em;
+    color: var(--areia-clara);
+    z-index: 2;
+  }
+  .feed  { --chamada-y: 170px; }
+  .story { --chamada-y: 420px; }
+
+  /* palavra gigante atrás das cabeças = profundidade */
+  .gigante {
+    position: absolute; left: 0; right: 0; top: var(--gig-y);
+    text-align: center;
+    font-family: "Anton", sans-serif; font-weight: 400;
+    font-size: var(--gig-size); line-height: .86; letter-spacing: .012em;
+    color: var(--areia);
+    z-index: 2;
+  }
+  .feed  { --gig-y: 214px; --gig-size: 326px; }
+  .story { --gig-y: 476px; --gig-size: 336px; }
+
+  .dupla {
+    position: absolute; left: 50%;
+    width: var(--dupla-w);
+    transform: translateX(-50%);
+    top: var(--dupla-y);
+    z-index: 3;
+    filter: contrast(1.06) saturate(.94) brightness(.97);
+  }
+  .feed  { --dupla-w: 1004px; --dupla-y: 72px; }
+  .story { --dupla-w: 1040px; --dupla-y: 336px; }
+
+  .sombra-base {
+    position: absolute; left: 0; right: 0; bottom: 0; height: var(--sombra-h);
+    background: linear-gradient(180deg, rgba(16,14,12,0) 0%, rgba(16,14,12,.86) 34%, rgba(16,14,12,.98) 58%, var(--preto) 100%);
+    z-index: 4;
+  }
+  .feed  { --sombra-h: 400px; }
+  .story { --sombra-h: 640px; }
+
+  .rodape {
+    position: absolute; left: 0; right: 0; bottom: var(--rodape-b);
+    display: flex; flex-direction: column; align-items: center;
+    z-index: 5;
+  }
+  .feed  { --rodape-b: 64px; }
+  .feed .servicos { display: none; }
+  .feed .frase { font-size: 62px; }
+  .feed .cta { margin-top: 26px; }
+  .feed .bio { margin-top: 18px; }
+  .story { --rodape-b: 262px; }
+
+  .frase {
+    font-family: "Playfair", serif; font-style: italic; font-weight: 400;
+    font-size: 66px; line-height: 1.04; letter-spacing: -.005em;
+    color: var(--papel);
+    text-align: center;
+  }
+  .frase em { font-style: italic; font-weight: 500; color: var(--areia); }
+
+  .servicos {
+    margin-top: 20px;
+    display: flex; align-items: center; gap: 18px;
+    font-weight: 600; font-size: 23px; letter-spacing: .34em;
+    color: rgba(244,238,227,.78);
+  }
+  .servicos i { width: 5px; height: 5px; background: var(--areia); transform: rotate(45deg); }
+
+  .cta {
+    margin-top: 34px;
+    background: var(--areia);
+    color: var(--preto);
+    padding: 22px 76px 20px;
+    display: flex; align-items: center; gap: 20px;
+    font-family: "Anton", sans-serif; font-weight: 400;
+    font-size: 38px; letter-spacing: .05em; line-height: 1;
+  }
+  .cta svg { width: 30px; height: 30px; }
+
+  .bio {
+    margin-top: 20px;
+    font-weight: 600; font-size: 21px; letter-spacing: .40em; margin-right: -.40em;
+    color: var(--areia);
+  }
+
+  /* grão de filme: tira o aspecto "digital limpo demais" */
+  .grao {
+    position: absolute; inset: 0; z-index: 8; pointer-events: none;
+    opacity: .16; mix-blend-mode: overlay;
+  }
+
+  /* ---------- VERSÃO CLARA (direção B) ---------- */
+  .clara { background: var(--papel); color: var(--preto); }
+  .clara .luz {
+    background:
+      radial-gradient(ellipse 70% 50% at 50% 52%, rgba(255,255,255,.75) 0%, rgba(255,255,255,0) 70%),
+      linear-gradient(180deg, #efe6d6 0%, #e6d8c0 100%);
+  }
+  .clara .moldura { border-color: rgba(16,14,12,.30); }
+  .clara .marca .fio { background: rgba(16,14,12,.45); }
+  .clara .marca .selo { background: var(--preto); color: var(--areia-clara); }
+  .clara .chamada { color: var(--carvao); }
+  .clara .gigante { color: var(--preto); }
+  .clara .dupla { filter: contrast(1.05) saturate(.96); }
+  .clara .sombra-base {
+    background: linear-gradient(180deg, rgba(16,14,12,0) 0%, rgba(16,14,12,.80) 38%, rgba(16,14,12,.97) 62%, var(--preto) 100%);
+  }
+  .clara .grao { opacity: .10; mix-blend-mode: multiply; }
+</style>
+</head>
+<body>
+
+<div class="arte" id="arte">
+  <div class="luz"></div>
+
+  <div class="marca">
+    <span class="fio"></span>
+    <div class="selo lamina"><b>CLÁSSICOS</b><span>BARBEARIA</span></div>
+    <span class="fio"></span>
+  </div>
+
+  <div class="chamada">AGENDA ABERTA</div>
+  <div class="gigante">AGENDE</div>
+
+  <img class="dupla" src="assets/dupla-recorte.png" alt="">
+  <div class="sombra-base"></div>
+
+  <div class="rodape">
+    <p class="frase">Seu corte, do jeito <em>clássico.</em></p>
+    <div class="servicos">CORTE <i></i> BARBA <i></i> HORA MARCADA</div>
+    <div class="cta lamina">
+      AGENDAR MEU HORÁRIO
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="square"><path d="M4 12h15M13 5.5 19.5 12 13 18.5"/></svg>
+    </div>
+    <div class="bio">LINK NA BIO</div>
+  </div>
+
+  <div class="moldura"></div>
+  <svg class="grao" xmlns="http://www.w3.org/2000/svg" width="100%" height="100%">
+    <filter id="g"><feTurbulence type="fractalNoise" baseFrequency=".85" numOctaves="2" stitchTiles="stitch"/><feColorMatrix values="0 0 0 0 .5  0 0 0 0 .5  0 0 0 0 .5  0 0 0 1.1 -.1"/></filter>
+    <rect width="100%" height="100%" filter="url(#g)"/>
+  </svg>
+</div>
+
+<script>
+  // ?f=feed|story  &  ?t=escura|clara
+  const p = new URLSearchParams(location.search);
+  const a = document.getElementById('arte');
+  a.classList.add(p.get('f') === 'story' ? 'story' : 'feed');
+  if (p.get('t') === 'clara') a.classList.add('clara');
+</script>
+</body>
+</html>
